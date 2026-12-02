@@ -1,0 +1,95 @@
+package router
+
+import (
+	"context"
+	"database/sql"
+	"html/template"
+	"net/http"
+	"path/filepath"
+	"time"
+
+	"company-chat/internal/config"
+	"company-chat/internal/middleware"
+	"company-chat/internal/modules/auth"
+	"company-chat/internal/modules/dashboard"
+	"company-chat/internal/modules/departments"
+	"company-chat/internal/modules/profile"
+	"company-chat/internal/modules/rbac"
+	"company-chat/internal/modules/users"
+	"company-chat/internal/platform/paths"
+	"company-chat/internal/platform/security"
+	platformstorage "company-chat/internal/platform/storage"
+	"github.com/gin-gonic/gin"
+)
+
+type response struct {
+	Success bool   `json:"success"`
+	Message string `json:"message"`
+	Data    any    `json:"data"`
+	Meta    any    `json:"meta"`
+}
+
+func New(cfg config.Config, db *sql.DB) (*gin.Engine, error) {
+	if cfg.App.Environment == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	r := gin.New()
+	r.Use(gin.Recovery(), requestLogger())
+	root, err := paths.ProjectRoot()
+	if err != nil {
+		return nil, err
+	}
+	t, err := template.ParseGlob(filepath.Join(root, "web", "templates", "*.html"))
+	if err != nil {
+		return nil, err
+	}
+	r.SetHTMLTemplate(t)
+	r.StaticFS("/static", http.Dir(filepath.Join(root, "web", "static")))
+	authRepo := auth.NewRepository(db)
+	authService := auth.NewService(authRepo, cfg.Session.TTL)
+	csrfManager := security.NewCSRF(cfg.Session.Secret)
+	authHandler := auth.NewHandler(authService, cfg, csrfManager, security.NewLoginLimiter(cfg.Auth.LoginAttempts, cfg.Auth.LoginWindow), security.NewLoginLimiter(cfg.Auth.LoginIPAttempts, cfg.Auth.LoginWindow))
+	requireAuth := middleware.RequireAuth(authService, cfg.Database.QueryTimeout)
+	requireWebAuth := middleware.RequireWebAuth(authService, cfg.Database.QueryTimeout)
+	auth.RegisterWebRoutes(r, authHandler, requireWebAuth)
+	auth.RegisterAPIRoutes(r.Group("/api/v1"), authHandler, requireAuth)
+	dashboardHandler := dashboard.NewHandler(dashboard.NewService(dashboard.NewRepository(db)), cfg, csrfManager)
+	dashboard.RegisterRoutes(r, dashboardHandler, requireWebAuth)
+	rbacService := rbac.NewService(rbac.NewRepository(db))
+	permission := func(name string) gin.HandlerFunc {
+		return middleware.RequirePermission(rbacService, cfg.Database.QueryTimeout, name)
+	}
+	csrfGuard := middleware.RequireCSRF(csrfManager)
+	departmentHandler := departments.NewHandler(departments.NewService(departments.NewRepository(db)), cfg)
+	departments.RegisterWeb(r, departmentHandler, requireWebAuth, permission("departments.view"))
+	departments.RegisterAPI(r.Group("/api/v1"), departmentHandler, requireAuth, csrfGuard, permission("departments.view"), permission("departments.manage"))
+	userHandler := users.NewHandler(users.NewService(users.NewRepository(db)), cfg, rbacService)
+	userGuards := users.Guards{Auth: requireAuth, CSRF: csrfGuard, View: permission("users.view"), Create: permission("users.create"), Update: permission("users.update"), Deactivate: permission("users.deactivate")}
+	users.RegisterAPI(r.Group("/api/v1"), userHandler, userGuards)
+	userGuards.Auth = requireWebAuth
+	users.RegisterWeb(r, userHandler, userGuards)
+	rbacHandler := rbac.NewHandler(rbacService, cfg)
+	rbac.RegisterWeb(r, rbacHandler, requireWebAuth, permission("roles.view"))
+	rbac.RegisterAPI(r.Group("/api/v1"), rbacHandler, requireAuth, csrfGuard, permission("roles.view"), permission("roles.manage"))
+	privateStorage, storageErr := platformstorage.NewLocal(cfg.Storage.Path)
+	if storageErr != nil {
+		return nil, storageErr
+	}
+	profileHandler := profile.NewHandler(profile.NewService(profile.NewRepository(db)), privateStorage, cfg)
+	profile.RegisterWeb(r, profileHandler, requireWebAuth)
+	profile.RegisterAPI(r.Group("/api/v1"), profileHandler, requireAuth, csrfGuard)
+	r.GET("/health", func(c *gin.Context) {
+		ctx, cancel := contextWithTimeout(c, cfg.Database.QueryTimeout)
+		defer cancel()
+		if err := db.PingContext(ctx); err != nil {
+			c.JSON(http.StatusServiceUnavailable, response{false, "Service unavailable", gin.H{"status": "degraded"}, gin.H{}})
+			return
+		}
+		c.JSON(http.StatusOK, response{true, "OK", gin.H{"status": "healthy", "time": time.Now().UTC()}, gin.H{}})
+	})
+	return r, nil
+}
+
+func contextWithTimeout(c *gin.Context, d time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(c.Request.Context(), d)
+}

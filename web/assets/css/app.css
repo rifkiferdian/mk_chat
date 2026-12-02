@@ -1,0 +1,52 @@
+@import "../../static/vendor/roboto/400.css";
+@import "../../static/vendor/roboto/500.css";
+@import "../../static/vendor/roboto/700.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  [x-cloak] { display: none !important; }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body { @apply bg-slate-100 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100; }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  input:-webkit-autofill:active {
+    -webkit-text-fill-color: #0f172a !important;
+    caret-color: #0f172a;
+    -webkit-box-shadow: 0 0 0 1000px #f8fafc inset !important;
+    box-shadow: 0 0 0 1000px #f8fafc inset !important;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  html.dark input:-webkit-autofill,
+  html.dark input:-webkit-autofill:hover,
+  html.dark input:-webkit-autofill:focus,
+  html.dark input:-webkit-autofill:active {
+    -webkit-text-fill-color: #f8fafc !important;
+    caret-color: #f8fafc;
+    -webkit-box-shadow: 0 0 0 1000px #1e293b inset !important;
+    box-shadow: 0 0 0 1000px #1e293b inset !important;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
+}
+
+@layer components {
+  .field { @apply mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-normal outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 dark:border-slate-700 dark:bg-slate-800; }
+  .admin-link { @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-800; }
+  .admin-link-active { @apply bg-brand-50 font-semibold text-brand-700 hover:bg-brand-50 dark:bg-brand-950/50 dark:text-brand-300 dark:hover:bg-brand-950/50; }
+  .admin-link-disabled { @apply flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-400 opacity-70; }
+  .menu-label { @apply mb-1 mt-4 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-400 first:mt-0; }
+  .status-dot { @apply ml-auto size-1.5 rounded-full bg-slate-300 dark:bg-slate-600; }
+  .header-eyebrow { @apply text-xs font-bold uppercase tracking-widest text-brand-600; }
+  .header-primary { @apply rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/20 transition hover:bg-brand-600; }
+  .mobile-link { @apply flex flex-col items-center gap-1 py-1 text-[10px] text-slate-500; }
+}

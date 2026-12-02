@@ -1,0 +1,70 @@
+{{ define "login" }}<!doctype html>
+<html lang="id" x-data="shell" x-init="init()">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>{{ .Title }} · {{ .AppName }}</title>
+  <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script defer src="/static/js/app.js"></script>
+  <script defer src="/static/vendor/alpine.min.js"></script>
+</head>
+<body class="min-h-screen">
+  <main class="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-10">
+    <div class="absolute inset-0 bg-gradient-to-br from-brand-100 via-white to-brand-50 dark:from-slate-950 dark:via-slate-950 dark:to-brand-950"></div>
+    <div class="absolute -left-24 top-1/4 size-72 rounded-full bg-brand-300/30 blur-3xl dark:bg-brand-700/20"></div>
+    <div class="absolute -right-24 bottom-1/4 size-72 rounded-full bg-brand-200/50 blur-3xl dark:bg-brand-800/20"></div>
+
+    <section class="relative w-full max-w-md overflow-hidden rounded-3xl border border-brand-200/80 bg-white/95 p-7 shadow-2xl shadow-brand-500/15 backdrop-blur-xl sm:p-9 dark:border-brand-800/60 dark:bg-slate-900/95 dark:shadow-brand-950/30">
+      <div class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-brand-300 via-brand-500 to-brand-600"></div>
+      <div class="pointer-events-none absolute -right-16 -top-16 size-40 rounded-full bg-brand-200/35 blur-3xl dark:bg-brand-700/15"></div>
+      <div class="pointer-events-none absolute left-0 top-28 h-20 w-1 rounded-r-full bg-brand-500"></div>
+      <button type="button" @click="toggleTheme()" class="absolute right-5 top-5 grid size-10 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="Ganti tema">
+        <i class="fa-solid" :class="dark ? 'fa-sun' : 'fa-moon'"></i>
+      </button>
+
+      <div class="relative mb-8">
+        <div class="mb-5 grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 text-xl text-white shadow-lg shadow-brand-500/30 ring-4 ring-brand-100 dark:ring-brand-900/50"><i class="fa-solid fa-comments"></i></div>
+        <p class="mb-1 text-sm font-semibold uppercase tracking-widest text-brand-600">{{ .AppName }}</p>
+        <h1 class="text-3xl font-bold tracking-tight text-slate-950 dark:text-white">Selamat datang</h1>
+        <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Masuk untuk terhubung dan berkolaborasi dengan tim Anda.</p>
+      </div>
+
+      {{ if .Error }}
+      <div role="alert" class="mb-5 flex gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-300">
+        <i class="fa-solid fa-circle-exclamation mt-0.5"></i><span>{{ .Error }}</span>
+      </div>
+      {{ end }}
+
+      <form action="/login" method="post" class="space-y-5">
+        <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
+        <div>
+          <label for="identity" class="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200">Email atau kode pegawai</label>
+          <div class="relative">
+            <i class="fa-regular fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input id="identity" name="identity" type="text" autocomplete="username" required autofocus placeholder="nama@perusahaan.com" class="w-full appearance-none rounded-2xl border border-slate-200 bg-slate-50 py-3.5 pl-11 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-brand-500 dark:focus:bg-slate-800">
+          </div>
+        </div>
+
+        <div x-data="{ show: false }">
+          <label for="password" class="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200">Kata sandi</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input id="password" name="password" :type="show ? 'text' : 'password'" autocomplete="current-password" required placeholder="Masukkan kata sandi" class="w-full appearance-none rounded-2xl border border-slate-200 bg-slate-50 py-3.5 pl-11 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-brand-500 dark:focus:bg-slate-800">
+            <button type="button" @click="show = !show" class="absolute right-2 top-1/2 grid size-10 -translate-y-1/2 place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-white" :aria-label="show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'">
+              <i class="fa-regular" :class="show ? 'fa-eye-slash' : 'fa-eye'"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-brand-600/25 transition hover:bg-brand-700 focus:outline-none focus:ring-4 focus:ring-brand-500/20">
+          Masuk <i class="fa-solid fa-arrow-right text-xs"></i>
+        </button>
+      </form>
+
+      <p class="mt-7 text-center text-xs leading-5 text-slate-400"><i class="fa-solid fa-shield-halved mr-1"></i> Akses khusus karyawan yang terdaftar.</p>
+    </section>
+  </main>
+</body>
+</html>{{ end }}
