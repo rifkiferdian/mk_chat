@@ -50,12 +50,24 @@ func RequireWebAuth(service Authenticator, timeout time.Duration, navigation ...
 			return
 		}
 		if len(navigation) > 0 && navigation[0] != nil {
-			allowed, permissionErr := navigation[0].HasPermission(ctx, user.ID, "outlets.manage")
-			if permissionErr != nil {
-				httpx.Error(c, 500, "Gagal memuat izin navigasi")
-				return
+			checks := []struct {
+				name string
+				set  func(bool)
+			}{
+				{"outlets.manage", func(v bool) { user.CanManageOutlets = v }},
+				{"users.view", func(v bool) { user.CanViewStaff = v }},
+				{"departments.view", func(v bool) { user.CanViewDepartments = v }},
+				{"roles.view", func(v bool) { user.CanViewRoles = v }},
+				{"announcements.view", func(v bool) { user.CanViewAnnouncements = v }},
 			}
-			user.CanManageOutlets = allowed
+			for _, check := range checks {
+				allowed, permissionErr := navigation[0].HasPermission(ctx, user.ID, check.name)
+				if permissionErr != nil {
+					httpx.Error(c, 500, "Gagal memuat izin navigasi")
+					return
+				}
+				check.set(allowed)
+			}
 		}
 		auth.SetCurrentUser(c, user)
 		auth.SetCurrentSession(c, session)
