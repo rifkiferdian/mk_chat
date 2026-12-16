@@ -10,6 +10,7 @@ import (
 
 	"company-chat/internal/config"
 	"company-chat/internal/middleware"
+	"company-chat/internal/modules/announcements"
 	"company-chat/internal/modules/auth"
 	"company-chat/internal/modules/chat"
 	"company-chat/internal/modules/dashboard"
@@ -17,6 +18,7 @@ import (
 	"company-chat/internal/modules/profile"
 	"company-chat/internal/modules/rbac"
 	"company-chat/internal/modules/users"
+	"company-chat/internal/platform/httpx"
 	"company-chat/internal/platform/paths"
 	"company-chat/internal/platform/security"
 	platformstorage "company-chat/internal/platform/storage"
@@ -64,6 +66,17 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	permission := func(name string) gin.HandlerFunc {
 		return middleware.RequirePermission(rbacService, cfg.Database.QueryTimeout, name)
 	}
+	r.GET("/api/v1/navigation", requireAuth, func(c *gin.Context) {
+		user, _ := auth.CurrentUser(c)
+		requestContext, cancel := context.WithTimeout(c.Request.Context(), cfg.Database.QueryTimeout)
+		defer cancel()
+		allowed, err := rbacService.HasPermission(requestContext, user.ID, "outlets.manage")
+		if err != nil {
+			httpx.Error(c, 500, "Gagal memuat navigasi")
+			return
+		}
+		httpx.Success(c, 200, "OK", gin.H{"outlets_manage": allowed}, nil)
+	})
 	csrfGuard := middleware.RequireCSRF(csrfManager)
 	departmentHandler := departments.NewHandler(departments.NewService(departments.NewRepository(db)), cfg)
 	departments.RegisterWeb(r, departmentHandler, requireWebAuth, permission("departments.view"))
@@ -83,6 +96,24 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	profileHandler := profile.NewHandler(profile.NewService(profile.NewRepository(db)), privateStorage, cfg)
 	profile.RegisterWeb(r, profileHandler, requireWebAuth)
 	profile.RegisterAPI(r.Group("/api/v1"), profileHandler, requireAuth, csrfGuard)
+	announcementHandler := announcements.NewHandler(announcements.NewRepository(db), rbacService, cfg)
+	r.GET("/announcements", requireWebAuth, permission("announcements.view"), announcementHandler.Page)
+	r.GET("/admin/outlets", requireWebAuth, permission("outlets.manage"), announcementHandler.OutletsPage)
+	announcementAPI := r.Group("/api/v1/announcements", requireAuth, permission("announcements.view"))
+	announcementAPI.GET("/meta", announcementHandler.Meta)
+	announcementAPI.GET("", announcementHandler.List)
+	announcementAPI.GET("/:id", announcementHandler.Get)
+	announcementAPI.POST("", csrfGuard, announcementHandler.Save)
+	announcementAPI.PATCH("/:id", csrfGuard, announcementHandler.Save)
+	outletAPI := r.Group("/api/v1/outlets", requireAuth, permission("outlets.manage"))
+	outletAPI.GET("", announcementHandler.Outlets)
+	outletAPI.GET("/people", announcementHandler.People)
+	outletAPI.POST("", csrfGuard, announcementHandler.SaveOutlet)
+	outletAPI.PATCH("/:id", csrfGuard, announcementHandler.SaveOutlet)
+	outletAPI.DELETE("/:id", csrfGuard, announcementHandler.DeleteOutlet)
+	outletAPI.GET("/:id/members", announcementHandler.Members)
+	outletAPI.PUT("/:id/members", csrfGuard, announcementHandler.Assign)
+	outletAPI.DELETE("/:id/members/:userID", csrfGuard, announcementHandler.Remove)
 	chatHub := chat.NewHub()
 	if ctx.Done() != nil {
 		go func() { <-ctx.Done(); chatHub.Close() }()

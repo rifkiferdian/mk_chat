@@ -8,7 +8,7 @@
  <main class="chat-main lg:ml-64">
   <header class="chat-page-header">
    <div><p class="header-eyebrow mb-1">Workspace / Komunikasi</p><h1 class="text-xl font-bold sm:text-2xl">Ruang percakapan<span class="text-brand-500">.</span></h1></div>
-   <div class="flex items-center gap-3"><span class="chat-connection" role="status"><span class="size-2 rounded-full" :class="connected?'bg-emerald-500':'bg-amber-500'"></span><span x-text="connected?'Terhubung':'Menghubungkan…'"></span></span><button @click="toggleTheme()" aria-label="Ganti tema" class="chat-icon-button"><i class="fa-solid" :class="dark?'fa-sun':'fa-moon'"></i></button></div>
+   <div class="flex items-center gap-3"><span class="chat-connection" role="status"><span class="size-2 rounded-full" :class="connected?'bg-emerald-500':'bg-amber-500'"></span><span x-text="connected?'Terhubung':'Menghubungkan…'"></span></span><a href="/announcements" class="chat-icon-button" aria-label="Pengumuman" title="Pengumuman"><i class="fa-solid fa-bullhorn"></i></a><button @click="toggleTheme()" aria-label="Ganti tema" class="chat-icon-button"><i class="fa-solid" :class="dark?'fa-sun':'fa-moon'"></i></button></div>
   </header>
   <p x-cloak x-show="error" role="alert" class="mx-4 mb-3 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:mx-8"><i class="fa-solid fa-circle-exclamation"></i><span class="flex-1" x-text="error"></span><button @click="error=''" aria-label="Tutup pemberitahuan"><i class="fa-solid fa-xmark"></i></button></p>
   <div class="chat-workspace">

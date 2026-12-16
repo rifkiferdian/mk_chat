@@ -26,7 +26,7 @@ func TestChatEndpointsRequireAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, endpoint := range []struct{ method, path string }{
-		{"GET", "/api/v1/chat/bookmarks"}, {"GET", "/api/v1/chat/conversations/1/receipts"}, {"GET", "/api/v1/chat/unread"}, {"POST", "/api/v1/chat/conversations/1/read"}, {"GET", "/api/v1/chat/notifications"}, {"GET", "/api/v1/chat/people"}, {"GET", "/api/v1/chat/conversations"},
+		{"GET", "/api/v1/navigation"}, {"DELETE", "/api/v1/outlets/1"}, {"GET", "/api/v1/announcements"}, {"GET", "/api/v1/announcements/meta"}, {"GET", "/api/v1/announcements/1"}, {"POST", "/api/v1/announcements"}, {"PATCH", "/api/v1/announcements/1"}, {"GET", "/api/v1/outlets"}, {"GET", "/api/v1/outlets/people"}, {"POST", "/api/v1/outlets"}, {"PATCH", "/api/v1/outlets/1"}, {"GET", "/api/v1/outlets/1/members"}, {"PUT", "/api/v1/outlets/1/members"}, {"DELETE", "/api/v1/outlets/1/members/1"}, {"GET", "/api/v1/chat/bookmarks"}, {"GET", "/api/v1/chat/conversations/1/receipts"}, {"GET", "/api/v1/chat/unread"}, {"POST", "/api/v1/chat/conversations/1/read"}, {"GET", "/api/v1/chat/notifications"}, {"GET", "/api/v1/chat/people"}, {"GET", "/api/v1/chat/conversations"},
 		{"PATCH", "/api/v1/chat/conversations/1/messages/1"},
 		{"GET", "/api/v1/chat/conversations/1/saved"},
 		{"PUT", "/api/v1/chat/conversations/1/messages/1/flags/star"},
@@ -139,5 +139,22 @@ func TestBookmarksPageRequiresAuthentication(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest("GET", "/bookmarks", nil))
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("status %d", w.Code)
+	}
+}
+
+func TestAnnouncementPagesRequireAuthentication(t *testing.T) {
+	db, _ := sql.Open("router-test", "")
+	defer db.Close()
+	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}}
+	r, err := New(cfg, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/announcements", "/admin/outlets"} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != http.StatusSeeOther {
+			t.Fatalf("%s: status %d", path, w.Code)
+		}
 	}
 }

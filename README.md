@@ -188,3 +188,24 @@ Centang satu abu-abu berarti pesan tersimpan di server. Centang dua biru berarti
 Halaman `/bookmarks` menampilkan pesan berbintang pribadi dari seluruh chat DIRECT dan GROUP yang masih dapat diakses pengguna. Menu Bookmark tersedia di sidebar dan menu Simpan pada navigasi ponsel. Pencarian mencakup isi, pengirim, dan nama percakapan; filter tersedia untuk Semua, Pribadi, dan Grup. Pesan dapat disalin, dihapus bintangnya, atau dibuka percakapan asalnya melalui `/chat?conversation=ID`. Menghapus bintang tidak menghapus pesan asli.
 
 `GET /api/v1/chat/bookmarks?q=...&kind=GROUP&cursor=...` mengembalikan 50 bookmark per halaman, diurutkan dari waktu penyimpanan terbaru. Cursor menyimpan pasangan waktu penyimpanan dan ID pesan untuk pagination stabil. Hasil dibatasi pada bookmark pengguna terautentikasi, pesan yang belum dihapus, dan keanggotaan yang masih aktif. Data diperbarui saat menerima perubahan bintang/pesan/keanggotaan, saat koneksi tersambung kembali, atau halaman difokuskan. Memakai tabel `message_bookmarks` yang sudah ada tanpa migrasi tambahan.
+
+## Pengumuman multi-outlet
+
+Migrasi `00004_outlet_announcements.sql` menambahkan outlet, keanggotaan outlet, tujuan pengumuman, serta role `hrd_pusat`. Pengumuman dengan `outlet_id=null` ditujukan ke semua karyawan. Pengumuman outlet hanya dapat dibaca anggota outlet tersebut ketika sudah terbit. Seorang karyawan dapat menjadi anggota beberapa outlet. Outlet nonaktif menyembunyikan pengumuman lokal dari karyawan.
+
+- Super-admin dan HRD pusat dapat membuat pengumuman umum maupun memilih outlet mana pun, membaca draf lintas outlet, dan mengelola outlet/penugasannya.
+- HRD outlet menggunakan role `hrd`, harus ditandai sebagai HRD penanggung jawab pada outlet yang bersangkutan, dan membutuhkan izin membuat/menerbitkan pengumuman. Ia tidak dapat mengubah tujuan ke outlet lain atau mengambil alih pengumuman umum/outlet lain.
+- Karyawan membaca pengumuman umum serta pengumuman terbit di outletnya; tidak dapat membaca draf.
+- Untuk menjaga batas antar outlet, migrasi memindahkan izin administrasi global `users.view`, `users.create`, `users.update`, dan `departments.manage` dari role `hrd` ke role `hrd_pusat`. Penugasan outlet hanya boleh dilakukan pemegang `outlets.manage` (default super-admin, admin IT, HRD pusat). Perubahan role tetap membutuhkan `roles.manage`.
+
+Langkah awal: restart server, masuk sebagai super-admin, tetapkan role HRD pusat untuk petugas pusat dan HRD untuk petugas outlet di menu Staff. Buka Pengumuman > Outlet, buat outlet, tambahkan anggota, lalu centang HRD penanggung jawab pada akun HRD yang sesuai. Tidak ada outlet atau keanggotaan yang ditebak dari data lama. HRD yang belum ditugaskan mendapatkan penjelasan pada halaman Pengumuman.
+
+Halaman `/announcements` mendukung pencarian, filter outlet/status, detail, simpan draf, terbitkan, edit, dan tarik kembali ke draf. Halaman `/admin/outlets` mengelola outlet dan penugasan anggota. Semua isi pengumuman berupa teks biasa. Mutasi ditulis ke audit log; akses tujuan diperiksa di server dalam transaksi, termasuk scope lama dan baru saat edit.
+
+API: `GET /api/v1/announcements/meta`, `GET/POST /api/v1/announcements`, `GET/PATCH /api/v1/announcements/:id`, `GET/POST /api/v1/outlets`, `PATCH /api/v1/outlets/:id`, `GET /api/v1/outlets/people`, `GET/PUT /api/v1/outlets/:id/members`, `DELETE /api/v1/outlets/:id/members/:userID`.
+
+Verifikasi: `npm run test:announcements` dan `go test ./...`. Tes integrasi opt-in `MKCHAT_ANN_INTEGRATION=1 go test ./internal/modules/announcements -run TestAnnouncementOutletIsolationIntegration -v` menggunakan koneksi MariaDB lokal dari environment/.env, membuat database sementara dengan prefix `mkchat_ann_test_`, menjalankan seluruh migrasi, menguji isolasi antar outlet/draf/publikasi/penugasan dan audit, lalu menghapus database sementara tersebut. Database aplikasi tidak dipakai untuk fixture pengujian.
+
+### CRUD outlet
+
+Halaman `/admin/outlets` tersedia dari menu Administrasi > Outlet bagi akun dengan `outlets.manage`. Mendukung tambah, pencarian, filter aktif/nonaktif, edit nama/alamat/status, penugasan anggota/HRD, dan hapus outlet. `DELETE /api/v1/outlets/:id` hanya menghapus outlet yang tidak mempunyai anggota maupun pengumuman; outlet yang masih dipakai mengembalikan 409 dan dapat dinonaktifkan untuk menjaga riwayat. Penghapusan, penugasan, dan pembuatan pengumuman menggunakan lock outlet agar data yang mulai dipakai tidak terhapus ketika permintaan berjalan bersamaan. Penghapusan tercatat di audit log. `GET /api/v1/navigation` mengembalikan izin navigasi outlet untuk sidebar tanpa membuka akses pengelolaan kepada pengguna lain. Tidak membutuhkan migrasi tambahan di luar migrasi multi-outlet.

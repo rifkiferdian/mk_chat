@@ -1,7 +1,8 @@
 document.addEventListener("alpine:init", () => {
   Alpine.data("shell", () => ({
-    dark: localStorage.getItem("theme") === "dark",
-    init() { this.applyTheme(); window.chatNotifications?.start(); },
+    dark: localStorage.getItem("theme") === "dark", canManageOutlets: false,
+    init() { this.applyTheme(); window.chatNotifications?.start(); this.loadNavigation(); },
+    async loadNavigation(){if(!document.querySelector('meta[name="chat-user-id"]'))return;try{window.navigationCapabilities ||= fetch('/api/v1/navigation',{headers:{Accept:'application/json'}}).then(async response=>response.ok?(await response.json()).data:{}).catch(()=>({}));this.canManageOutlets=(await window.navigationCapabilities)?.outlets_manage===true;}catch(_){}},
     toggleTheme() { this.dark = !this.dark; localStorage.setItem("theme", this.dark ? "dark" : "light"); this.applyTheme(); },
     applyTheme() { document.documentElement.classList.toggle("dark", this.dark); }
   }));
