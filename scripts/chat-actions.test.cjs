@@ -4,6 +4,7 @@ const fs=require('fs'),vm=require('vm');
 function setup(overrides={}){
  let factory;const calls=[],notifications=[];
  const context={AbortController,setTimeout,clearTimeout,document:{addEventListener:(_,cb)=>cb()},Alpine:{data:(_,f)=>factory=f},window:{chatNotifications:{setActive(){}}},crypto:{randomUUID:()=> '68ed7536-755c-491e-95cf-e1a42adebb72'},WebSocket:{OPEN:1},navigator:{clipboard:{writeText:async text=>calls.push(['clipboard',text])}},toast:(...args)=>notifications.push(args),api:async (path,options)=>{calls.push([path,options]);return {data:[]}},...overrides};
+ vm.runInNewContext(fs.readFileSync('web/assets/js/chat-groups.js','utf8'),context);
  vm.runInNewContext(fs.readFileSync('web/assets/js/chat.js','utf8'),context);
  const page=factory();page.uid=1;page.active={id:9,peer:{id:2,name:'Peer'}};page.$nextTick=cb=>cb();page.$refs={};
  return {page,calls,notifications};
@@ -72,3 +73,9 @@ test('late conversation response cannot replace a newer list',async()=>{
 });
 
 test('contact badge maps unread messages to conversation without affecting new contacts',()=>{const {page}=setup();page.unreadCounts={9:3,10:1};assert.equal(page.unreadCount({conversation:{id:9}}),3);assert.equal(page.unreadCount({conversation:{id:10}}),1);assert.equal(page.unreadCount({id:4}),0);});
+
+test('groups appear without messages and never hide individual contacts',()=>{const {page}=setup();page.people=[{id:2,name:'Budi',employee_code:'EMP2'}];page.conversations=[{id:9,type:'GROUP',name:'Tim',peer:{id:0,name:'Tim'},preview:'',member_count:3}];assert.equal(page.contacts[0].id,-9);assert.equal(page.newContacts.length,1);page.switchList('groups');assert.equal(page.contacts.length,1);});
+test('active contact comparison uses conversation ID for groups',()=>{const {page}=setup();page.active={id:9,type:'GROUP',peer:{id:0,name:'A'}};assert.equal(page.isActiveContact({conversation:{id:9}}),true);assert.equal(page.isActiveContact({conversation:{id:10}}),false);});
+test('group creation includes only selected user IDs and opens created group',async()=>{const {page,calls}=setup({api:async(path,options)=>{calls.push([path,options]);return {data:{id:9}}}});page.groupForm={name:'Team',description:'Hello',member_ids:[2,3]};page.conversations=[{id:9,type:'GROUP',name:'Team',peer:{id:0,name:'Team'}}];page.refresh=async()=>{};let opened;page.open=async c=>{opened=c};await page.createGroup();assert.equal(calls[0][0],'/api/v1/chat/groups');assert.deepEqual(JSON.parse(calls[0][1].body).member_ids,[2,3]);assert.equal(opened.id,9);assert.equal(page.listMode,'groups');});
+test('group sender labels use message sender name',()=>{const {page}=setup();page.active={type:'GROUP'};assert.equal(page.senderName({sender_id:2,sender_name:'Budi'}),'Budi');assert.equal(page.senderName({sender_id:1,sender_name:'Owner'}),'Anda');});
+test('removing active group membership clears cached conversation and pending messages',async()=>{const {page}=setup();page.active={id:9,type:'GROUP'};page.messages=[{id:1}];page.pending=[{conversation_id:9},{conversation_id:10}];page.refresh=async()=>{page.conversations=[]};await page.handleGroupChange(9);assert.equal(page.active,null);assert.equal(page.messages.length,0);assert.equal(page.pending.length,1);assert.equal(page.pending[0].conversation_id,10);});

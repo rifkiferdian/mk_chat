@@ -96,6 +96,17 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	chatAPI.POST("/conversations/:id/read", csrfGuard, chatHandler.MarkRead)
 	chatAPI.GET("/conversations", chatHandler.List)
 	chatAPI.POST("/direct", csrfGuard, chatHandler.Direct)
+	chatAPI.POST("/groups", csrfGuard, permission("groups.create"), chatHandler.CreateGroup)
+	chatAPI.GET("/groups/:id", chatHandler.Group)
+	chatAPI.PATCH("/groups/:id", csrfGuard, permission("groups.manage_own"), chatHandler.ChangeGroup)
+	manageGroup := permission("groups.manage_own")
+	chatAPI.POST("/groups/:id/:action", csrfGuard, func(c *gin.Context) {
+		if c.Param("action") == "leave" {
+			c.Next()
+			return
+		}
+		manageGroup(c)
+	}, chatHandler.ChangeGroup)
 	chatAPI.GET("/conversations/:id/messages", chatHandler.History)
 	chatAPI.PATCH("/conversations/:id/messages/:messageID", csrfGuard, chatHandler.Edit)
 	chatAPI.GET("/conversations/:id/saved", chatHandler.Saved)

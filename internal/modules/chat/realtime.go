@@ -95,6 +95,14 @@ func (h *Handler) result(c *gin.Context, data any, err error) {
 	if err != nil {
 		status := 500
 		message := "Gagal memproses chat"
+		if err == ErrGroupAdmin {
+			status = 403
+			message = err.Error()
+		}
+		if err == ErrGroupFull {
+			status = 400
+			message = err.Error()
+		}
 		if err == ErrEditExpired {
 			status = 409
 			message = err.Error()

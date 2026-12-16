@@ -21,7 +21,7 @@ type NotificationBatch struct {
 // request establishes a baseline rather than notifying about historical messages.
 func (r *Repository) Notifications(ctx context.Context, uid uint64, after *uint64) (NotificationBatch, error) {
 	batch := NotificationBatch{Messages: []Notification{}}
-	const scope = ` FROM messages m JOIN conversation_members own ON own.conversation_id=m.conversation_id AND own.user_id=? AND own.left_at IS NULL JOIN conversations c ON c.id=m.conversation_id AND c.type='DIRECT' WHERE m.sender_id<>? AND m.deleted_at IS NULL`
+	const scope = ` FROM messages m JOIN conversation_members own ON own.conversation_id=m.conversation_id AND own.user_id=? AND own.left_at IS NULL JOIN conversations c ON c.id=m.conversation_id AND c.type IN ('DIRECT','GROUP') WHERE m.sender_id<>? AND m.deleted_at IS NULL AND m.created_at>=own.joined_at`
 	if after == nil {
 		err := r.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(m.id),0)"+scope, uid, uid).Scan(&batch.Cursor)
 		return batch, err

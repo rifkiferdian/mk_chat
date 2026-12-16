@@ -43,11 +43,11 @@ func (c *actionConn) QueryContext(_ context.Context, q string, args []driver.Nam
 		}
 		return &editRows{[]string{"id", "conversation_id", "sender_id"}, [][]driver.Value{{int64(7), int64(9), int64(2)}}}, nil
 	case strings.Contains(q, "SELECT cm.user_id"):
-		values := [][]driver.Value{{int64(1)}, {int64(2)}}
+		values := [][]driver.Value{{int64(1), "DIRECT"}, {int64(2), "DIRECT"}}
 		if c.mode == "outsider" {
-			values = [][]driver.Value{{int64(3)}, {int64(4)}}
+			values = [][]driver.Value{{int64(3), "DIRECT"}, {int64(4), "DIRECT"}}
 		}
-		return &editRows{[]string{"user_id"}, values}, nil
+		return &editRows{[]string{"user_id", "type"}, values}, nil
 	case strings.Contains(q, "SELECT id FROM conversations"):
 		return &editRows{[]string{"id"}, [][]driver.Value{{int64(9)}}}, nil
 	case strings.HasPrefix(q, "SELECT id FROM messages"):
@@ -63,13 +63,13 @@ func (c *actionConn) QueryContext(_ context.Context, q string, args []driver.Nam
 		if strings.Contains(q, "WHERE id=?") && !strings.Contains(q, "AND conversation_id=? AND deleted_at IS NULL") {
 			return nil, errors.New("unscoped forwarding source")
 		}
-		values := [][]driver.Value{{int64(7), int64(9), int64(1), "68ed7536-755c-491e-95cf-e1a42adebb72", c.body, time.Now(), nil, c.reply, c.forwarded, "quoted"}}
-		return &editRows{[]string{"id", "conversation_id", "sender_id", "client_message_id", "body", "created_at", "edited_at", "reply_to_message_id", "is_forwarded", "reply_body"}, values}, nil
+		values := [][]driver.Value{{int64(7), int64(9), int64(1), "68ed7536-755c-491e-95cf-e1a42adebb72", c.body, time.Now(), nil, c.reply, c.forwarded, "quoted", "Sender"}}
+		return &editRows{[]string{"id", "conversation_id", "sender_id", "client_message_id", "body", "created_at", "edited_at", "reply_to_message_id", "is_forwarded", "reply_body", "sender_name"}, values}, nil
 	case strings.Contains(q, "SELECT m.id,m.body"):
 		if args[0].Value != int64(1) || args[1].Value != int64(9) || args[2].Value != int64(1) {
 			return nil, errors.New("stars must be scoped to requesting user")
 		}
-		return &editRows{[]string{"id", "body", "sender_id", "created_at", "starred", "pinned"}, [][]driver.Value{{int64(7), "saved", int64(2), time.Now(), true, false}}}, nil
+		return &editRows{[]string{"id", "body", "sender_id", "created_at", "starred", "pinned", "sender_name"}, [][]driver.Value{{int64(7), "saved", int64(2), time.Now(), true, false, "Sender"}}}, nil
 	}
 	return nil, errors.New("unexpected query: " + q)
 }

@@ -32,7 +32,7 @@ func TestChatEndpointsRequireAuthentication(t *testing.T) {
 		{"PUT", "/api/v1/chat/conversations/1/messages/1/flags/star"},
 		{"PUT", "/api/v1/chat/conversations/1/messages/1/flags/pin"},
 		{"POST", "/api/v1/chat/conversations/1/messages/1/forward"},
-		{"POST", "/api/v1/chat/direct"}, {"GET", "/api/v1/chat/conversations/1/messages"},
+		{"POST", "/api/v1/chat/groups"}, {"GET", "/api/v1/chat/groups/1"}, {"PATCH", "/api/v1/chat/groups/1"}, {"POST", "/api/v1/chat/groups/1/add"}, {"POST", "/api/v1/chat/groups/1/remove"}, {"POST", "/api/v1/chat/groups/1/leave"}, {"POST", "/api/v1/chat/direct"}, {"GET", "/api/v1/chat/conversations/1/messages"},
 		{"GET", "/api/v1/chat/ws"},
 	} {
 		w := httptest.NewRecorder()

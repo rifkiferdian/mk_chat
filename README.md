@@ -130,7 +130,7 @@ Dashboard menampilkan staff/departemen terbaru dan aktivitas audit sesuai permis
 
 ## Chat pribadi dan WebSocket
 
-Buka `/chat` dari menu Chat. Cari nama/kode pegawai aktif, pilih pegawai, lalu kirim pesan. Riwayat dimuat 50 pesan per halaman; daftar menampilkan 100 percakapan terbaru dan direktori menampilkan seluruh pegawai aktif selain pengguna sendiri. Percakapan langsung menggunakan kunci pasangan unik sehingga tidak terduplikasi ketika kedua pegawai memulai chat bersamaan.
+Buka `/chat` dari menu Chat. Cari nama/kode pegawai aktif, pilih pegawai, lalu kirim pesan. Riwayat dimuat 50 pesan per halaman; daftar menampilkan percakapan dan grup milik pengguna, diurutkan berdasarkan aktivitas terbaru dan direktori menampilkan seluruh pegawai aktif selain pengguna sendiri. Percakapan langsung menggunakan kunci pasangan unik sehingga tidak terduplikasi ketika kedua pegawai memulai chat bersamaan.
 
 - `GET /api/v1/chat/people?q=...`: direktori pegawai aktif (tanpa membutuhkan permission administrasi staff).
 - `GET /api/v1/chat/conversations`: daftar percakapan milik pengguna.
@@ -163,3 +163,18 @@ Migrasi `00003_message_forwarding.sql` menambahkan kolom `messages.is_forwarded`
 Notifikasi berjalan pada seluruh halaman setelah login. Status judul tab, penanda pesan yang sudah diproses, dan aktivasi audio disimpan di sessionStorage per pengguna/tab agar bertahan saat berpindah menu. `GET /api/v1/chat/notifications` menetapkan cursor awal; `?after_id=ID` mengambil maksimal 100 pesan masuk sejak cursor untuk memulihkan event yang terlewat saat navigasi/reconnect. Suara memakai premium-message.wav dan tetap mengikuti izin autoplay browser.
 
 Badge pesan belum dibaca di kartu percakapan menggunakan `GET /api/v1/chat/unread`. Status baca disimpan pada `conversation_members.last_read_message_id` melalui `POST /api/v1/chat/conversations/:id/read` dengan `last_message_id` dari riwayat yang benar-benar dimuat. Pesan sendiri tidak dihitung, marker tidak bisa mundur, dan event `conversation.read` menyelaraskan perangkat milik pengguna yang sama. Tidak memerlukan migrasi tambahan.
+
+### Grup
+
+Menu Grup membuka `/chat?view=groups`. Gunakan Buat grup, isi nama dan deskripsi opsional, lalu pilih minimal satu pengguna lain. Grup maksimal 100 anggota termasuk pembuat. Pembuat menjadi pemilik; pemilik/admin dapat mengubah info, menambah, dan mengeluarkan anggota. Setiap anggota bisa keluar. Jika pemilik keluar, anggota yang bergabung paling awal otomatis menjadi pemilik.
+
+Pesan grup menampilkan nama pengirim dan mendukung balasan, edit 2 menit, salin, teruskan, bintang pribadi, pin bersama, notifikasi suara, dan badge belum dibaca. Grup dapat menjadi tujuan penerusan pesan. Anggota baru bisa membaca riwayat grup; marker baca awal diatur ke pesan terakhir agar riwayat lama tidak menambah badge baru. Semua akses memerlukan keanggotaan aktif. Pengguna yang dikeluarkan tidak menerima pesan berikutnya. Pemeriksaan keanggotaan saat mutasi pesan dan perubahan anggota diserialkan dengan lock percakapan.
+
+- `POST /api/v1/chat/groups`: `{name,description,member_ids}`, memerlukan `groups.create`.
+- `GET /api/v1/chat/groups/:id`: info, peran sendiri, dan daftar anggota.
+- `PATCH /api/v1/chat/groups/:id`: `{name,description}`.
+- `POST /api/v1/chat/groups/:id/add` atau `/remove`: `{user_id}`. Perubahan info/anggota memerlukan `groups.manage_own` serta peran pemilik/admin di grup tersebut.
+- `POST /api/v1/chat/groups/:id/leave`: keluar dari grup.
+- Event `conversation.changed` menyelaraskan daftar dan info grup untuk seluruh anggota yang terdampak.
+
+Menggunakan tabel conversations/conversation_members yang sudah ada; tidak membutuhkan migrasi tambahan. Restart server dan jalankan build aset setelah memperbarui kode.

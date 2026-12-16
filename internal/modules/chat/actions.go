@@ -15,12 +15,13 @@ func sameReply(a, b *uint64) bool {
 }
 
 type SavedMessage struct {
-	ID        uint64    `json:"id"`
-	Body      string    `json:"body"`
-	SenderID  uint64    `json:"sender_id"`
-	CreatedAt time.Time `json:"created_at"`
-	Starred   bool      `json:"starred"`
-	Pinned    bool      `json:"pinned"`
+	ID         uint64    `json:"id"`
+	Body       string    `json:"body"`
+	SenderID   uint64    `json:"sender_id"`
+	CreatedAt  time.Time `json:"created_at"`
+	Starred    bool      `json:"starred"`
+	Pinned     bool      `json:"pinned"`
+	SenderName string    `json:"sender_name"`
 }
 
 func (r *Repository) Saved(ctx context.Context, cid, uid uint64) ([]SavedMessage, error) {
@@ -29,7 +30,7 @@ func (r *Repository) Saved(ctx context.Context, cid, uid uint64) ([]SavedMessage
 	}
 	rows, err := r.db.QueryContext(ctx, `SELECT m.id,m.body,m.sender_id,m.created_at,
  EXISTS(SELECT 1 FROM message_bookmarks b WHERE b.message_id=m.id AND b.user_id=?),
- EXISTS(SELECT 1 FROM message_pins p WHERE p.message_id=m.id AND p.conversation_id=m.conversation_id)
+ EXISTS(SELECT 1 FROM message_pins p WHERE p.message_id=m.id AND p.conversation_id=m.conversation_id),COALESCE((SELECT u.name FROM users u WHERE u.id=m.sender_id),'Pengguna')
  FROM messages m WHERE m.conversation_id=? AND m.deleted_at IS NULL AND
  (EXISTS(SELECT 1 FROM message_bookmarks b WHERE b.message_id=m.id AND b.user_id=?) OR
  EXISTS(SELECT 1 FROM message_pins p WHERE p.message_id=m.id AND p.conversation_id=m.conversation_id)) ORDER BY m.id DESC`, uid, cid, uid)
@@ -40,7 +41,7 @@ func (r *Repository) Saved(ctx context.Context, cid, uid uint64) ([]SavedMessage
 	out := []SavedMessage{}
 	for rows.Next() {
 		var m SavedMessage
-		if err = rows.Scan(&m.ID, &m.Body, &m.SenderID, &m.CreatedAt, &m.Starred, &m.Pinned); err != nil {
+		if err = rows.Scan(&m.ID, &m.Body, &m.SenderID, &m.CreatedAt, &m.Starred, &m.Pinned, &m.SenderName); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -61,6 +62,14 @@ func (r *Repository) SetFlag(ctx context.Context, cid, mid, uid uint64, kind str
 		return nil, err
 	}
 	defer tx.Rollback()
+	var locked uint64
+	if err = tx.QueryRowContext(ctx, "SELECT id FROM conversations WHERE id=? FOR UPDATE", cid).Scan(&locked); err != nil {
+		return nil, err
+	}
+	ids, err = members(ctx, tx, cid, uid)
+	if err != nil {
+		return nil, err
+	}
 	var found uint64
 	err = tx.QueryRowContext(ctx, "SELECT id FROM messages WHERE id=? AND conversation_id=? AND deleted_at IS NULL LOCK IN SHARE MODE", mid, cid).Scan(&found)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -96,7 +105,7 @@ func (r *Repository) Source(ctx context.Context, cid, mid, uid uint64) (Message,
 		return Message{}, err
 	}
 	var m Message
-	err := r.db.QueryRowContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE id=? AND conversation_id=? AND deleted_at IS NULL", mid, cid).Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody)
+	err := r.db.QueryRowContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE id=? AND conversation_id=? AND deleted_at IS NULL", mid, cid).Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody, &m.SenderName)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrForbidden
 	}
@@ -156,10 +165,11 @@ func (h *Handler) Forward(c *gin.Context) {
 		return
 	}
 	var req struct {
-		UserID   uint64 `json:"user_id"`
-		ClientID string `json:"client_message_id"`
+		UserID         uint64 `json:"user_id"`
+		ConversationID uint64 `json:"conversation_id"`
+		ClientID       string `json:"client_message_id"`
 	}
-	if c.ShouldBindJSON(&req) != nil || req.UserID == 0 || !validUUID(req.ClientID) {
+	if c.ShouldBindJSON(&req) != nil || (req.UserID == 0 && req.ConversationID == 0) || (req.UserID != 0 && req.ConversationID != 0) || !validUUID(req.ClientID) {
 		h.result(c, nil, ErrInvalid)
 		return
 	}
@@ -171,7 +181,12 @@ func (h *Handler) Forward(c *gin.Context) {
 		h.result(c, nil, err)
 		return
 	}
-	target, err := h.repo.Direct(ctx, user.ID, req.UserID)
+	target := req.ConversationID
+	if target > 0 {
+		_, err = h.repo.Members(ctx, target, user.ID)
+	} else {
+		target, err = h.repo.Direct(ctx, user.ID, req.UserID)
+	}
 	if err != nil {
 		h.result(c, nil, err)
 		return

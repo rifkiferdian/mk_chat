@@ -20,9 +20,14 @@ type Person struct {
 	JobTitle       string `json:"job_title"`
 }
 type Conversation struct {
-	ID      uint64 `json:"id"`
-	Peer    Person `json:"peer"`
-	Preview string `json:"preview"`
+	ID          uint64 `json:"id"`
+	Type        string `json:"type"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	MemberCount int    `json:"member_count"`
+	MyRole      string `json:"my_role"`
+	Peer        Person `json:"peer"`
+	Preview     string `json:"preview"`
 }
 type Message struct {
 	ID             uint64     `json:"id"`
@@ -35,9 +40,10 @@ type Message struct {
 	ReplyID        *uint64    `json:"reply_to_message_id,omitempty"`
 	ReplyBody      string     `json:"reply_body,omitempty"`
 	Forwarded      bool       `json:"is_forwarded"`
+	SenderName     string     `json:"sender_name"`
 }
 
-const messageColumns = "id,conversation_id,sender_id,client_message_id,body,created_at,edited_at,reply_to_message_id,is_forwarded,COALESCE((SELECT parent.body FROM messages parent WHERE parent.id=messages.reply_to_message_id AND parent.conversation_id=messages.conversation_id AND parent.deleted_at IS NULL),'')"
+const messageColumns = "id,conversation_id,sender_id,client_message_id,body,created_at,edited_at,reply_to_message_id,is_forwarded,COALESCE((SELECT parent.body FROM messages parent WHERE parent.id=messages.reply_to_message_id AND parent.conversation_id=messages.conversation_id AND parent.deleted_at IS NULL),''),COALESCE((SELECT sender.name FROM users sender WHERE sender.id=messages.sender_id),'Pengguna')"
 
 type SendOptions struct {
 	ReplyID   *uint64
@@ -65,7 +71,14 @@ func (r *Repository) People(ctx context.Context, uid uint64, q string) ([]Person
 	return out, rows.Err()
 }
 func (r *Repository) List(ctx context.Context, uid uint64) ([]Conversation, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT c.id,u.id,u.name,u.employee_code,COALESCE(d.name,''),COALESCE(u.job_title,''),COALESCE(m.body,'') FROM conversations c JOIN conversation_members own ON own.conversation_id=c.id AND own.user_id=? AND own.left_at IS NULL JOIN conversation_members peer ON peer.conversation_id=c.id AND peer.user_id<>? AND peer.left_at IS NULL JOIN users u ON u.id=peer.user_id LEFT JOIN departments d ON d.id=u.department_id LEFT JOIN messages m ON m.id=c.last_message_id AND m.deleted_at IS NULL WHERE c.type='DIRECT' ORDER BY COALESCE(c.last_message_id,0) DESC,c.id DESC LIMIT 100`, uid, uid)
+	rows, err := r.db.QueryContext(ctx, `SELECT c.id,c.type,COALESCE(c.name,''),COALESCE(c.description,''),own.member_role,
+ (SELECT COUNT(*) FROM conversation_members members WHERE members.conversation_id=c.id AND members.left_at IS NULL),
+ COALESCE(u.id,0),COALESCE(u.name,''),COALESCE(u.employee_code,''),COALESCE(d.name,''),COALESCE(u.job_title,''),COALESCE(m.body,'')
+ FROM conversations c JOIN conversation_members own ON own.conversation_id=c.id AND own.user_id=? AND own.left_at IS NULL
+ LEFT JOIN conversation_members peer ON peer.conversation_id=c.id AND peer.user_id<>? AND peer.left_at IS NULL AND c.type='DIRECT'
+ LEFT JOIN users u ON u.id=peer.user_id LEFT JOIN departments d ON d.id=u.department_id
+ LEFT JOIN messages m ON m.id=c.last_message_id AND m.deleted_at IS NULL
+ WHERE c.type IN ('DIRECT','GROUP') ORDER BY COALESCE(m.created_at,c.created_at) DESC,c.id DESC`, uid, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -73,8 +86,12 @@ func (r *Repository) List(ctx context.Context, uid uint64) ([]Conversation, erro
 	out := []Conversation{}
 	for rows.Next() {
 		var c Conversation
-		if err = rows.Scan(&c.ID, &c.Peer.ID, &c.Peer.Name, &c.Peer.EmployeeCode, &c.Peer.DepartmentName, &c.Peer.JobTitle, &c.Preview); err != nil {
+		if err = rows.Scan(&c.ID, &c.Type, &c.Name, &c.Description, &c.MyRole, &c.MemberCount, &c.Peer.ID, &c.Peer.Name, &c.Peer.EmployeeCode, &c.Peer.DepartmentName, &c.Peer.JobTitle, &c.Preview); err != nil {
 			return nil, err
+		}
+		if c.Type == "GROUP" {
+			c.Peer.Name = c.Name
+			c.Peer.EmployeeCode = fmt.Sprintf("%d anggota", c.MemberCount)
 		}
 		out = append(out, c)
 	}
@@ -114,26 +131,37 @@ func (r *Repository) Direct(ctx context.Context, uid, peer uint64) (uint64, erro
 	}
 	return uint64(id), tx.Commit()
 }
+
+type memberQuerier interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
 func (r *Repository) Members(ctx context.Context, cid, uid uint64) ([]uint64, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT cm.user_id FROM conversation_members cm JOIN conversations c ON c.id=cm.conversation_id JOIN users u ON u.id=cm.user_id WHERE cm.conversation_id=? AND c.type='DIRECT' AND cm.left_at IS NULL AND u.is_active=1`, cid)
+	return members(ctx, r.db, cid, uid)
+}
+func members(ctx context.Context, q memberQuerier, cid, uid uint64) ([]uint64, error) {
+	rows, err := q.QueryContext(ctx, `SELECT cm.user_id,c.type FROM conversation_members cm JOIN conversations c ON c.id=cm.conversation_id JOIN users u ON u.id=cm.user_id WHERE cm.conversation_id=? AND c.type IN ('DIRECT','GROUP') AND cm.left_at IS NULL AND u.is_active=1`, cid)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	ids := []uint64{}
 	allowed := false
+	kind := ""
 	for rows.Next() {
 		var id uint64
-		if err = rows.Scan(&id); err != nil {
+		if err = rows.Scan(&id, &kind); err != nil {
 			return nil, err
 		}
 		ids = append(ids, id)
-		allowed = allowed || id == uid
+		if id == uid {
+			allowed = true
+		}
 	}
 	if err = rows.Err(); err != nil {
 		return nil, err
 	}
-	if !allowed || len(ids) != 2 {
+	if !allowed || (kind == "DIRECT" && len(ids) != 2) {
 		return nil, ErrForbidden
 	}
 	return ids, nil
@@ -157,7 +185,7 @@ func (r *Repository) History(ctx context.Context, cid, uid, before uint64) ([]Me
 	out := []Message{}
 	for rows.Next() {
 		var m Message
-		if err = rows.Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody); err != nil {
+		if err = rows.Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody, &m.SenderName); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -186,6 +214,10 @@ func (r *Repository) Send(ctx context.Context, cid, uid uint64, client, body str
 	if err = tx.QueryRowContext(ctx, `SELECT id FROM conversations WHERE id=? FOR UPDATE`, cid).Scan(&locked); err != nil {
 		return Message{}, nil, err
 	}
+	ids, err = members(ctx, tx, cid, uid)
+	if err != nil {
+		return Message{}, nil, err
+	}
 	if option.ReplyID != nil {
 		var reply uint64
 		if err = tx.QueryRowContext(ctx, "SELECT id FROM messages WHERE id=? AND conversation_id=? AND deleted_at IS NULL LOCK IN SHARE MODE", *option.ReplyID, cid).Scan(&reply); errors.Is(err, sql.ErrNoRows) {
@@ -199,7 +231,7 @@ func (r *Repository) Send(ctx context.Context, cid, uid uint64, client, body str
 		return Message{}, nil, err
 	}
 	var m Message
-	err = tx.QueryRowContext(ctx, `SELECT `+messageColumns+` FROM messages WHERE sender_id=? AND client_message_id=?`, uid, client).Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody)
+	err = tx.QueryRowContext(ctx, `SELECT `+messageColumns+` FROM messages WHERE sender_id=? AND client_message_id=?`, uid, client).Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody, &m.SenderName)
 	if err != nil {
 		return Message{}, nil, err
 	}
@@ -232,8 +264,12 @@ func (r *Repository) Edit(ctx context.Context, cid, mid, uid uint64, body string
 	if err = tx.QueryRowContext(ctx, "SELECT id FROM conversations WHERE id=? FOR UPDATE", cid).Scan(&locked); err != nil {
 		return Message{}, nil, err
 	}
+	ids, err = members(ctx, tx, cid, uid)
+	if err != nil {
+		return Message{}, nil, err
+	}
 	var m Message
-	err = tx.QueryRowContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE id=? AND conversation_id=? AND sender_id=? AND deleted_at IS NULL FOR UPDATE", mid, cid, uid).Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody)
+	err = tx.QueryRowContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE id=? AND conversation_id=? AND sender_id=? AND deleted_at IS NULL FOR UPDATE", mid, cid, uid).Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody, &m.SenderName)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Message{}, nil, ErrForbidden
 	}

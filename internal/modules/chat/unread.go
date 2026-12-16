@@ -17,7 +17,7 @@ type UnreadConversation struct {
 
 func (r *Repository) Unread(ctx context.Context, uid uint64) ([]UnreadConversation, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT own.conversation_id,COUNT(m.id),MAX(m.id) FROM conversation_members own
- JOIN conversations c ON c.id=own.conversation_id AND c.type='DIRECT'
+ JOIN conversations c ON c.id=own.conversation_id AND c.type IN ('DIRECT','GROUP')
  JOIN messages m ON m.conversation_id=own.conversation_id AND m.id>COALESCE(own.last_read_message_id,0) AND m.sender_id<>? AND m.deleted_at IS NULL
  WHERE own.user_id=? AND own.left_at IS NULL GROUP BY own.conversation_id`, uid, uid)
 	if err != nil {
@@ -46,6 +46,13 @@ func (r *Repository) MarkRead(ctx context.Context, cid, uid, through uint64) err
 		return err
 	}
 	defer tx.Rollback()
+	var locked uint64
+	if err = tx.QueryRowContext(ctx, "SELECT id FROM conversations WHERE id=? FOR UPDATE", cid).Scan(&locked); err != nil {
+		return err
+	}
+	if _, err = members(ctx, tx, cid, uid); err != nil {
+		return err
+	}
 	var found uint64
 	err = tx.QueryRowContext(ctx, "SELECT id FROM messages WHERE id=? AND conversation_id=? AND deleted_at IS NULL LOCK IN SHARE MODE", through, cid).Scan(&found)
 	if errors.Is(err, sql.ErrNoRows) {

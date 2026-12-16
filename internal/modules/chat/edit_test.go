@@ -38,22 +38,22 @@ func (r *editRows) Next(dest []driver.Value) error {
 func (c *editConn) QueryContext(_ context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
 	switch {
 	case strings.Contains(q, "SELECT cm.user_id"):
-		values := [][]driver.Value{{int64(1)}, {int64(2)}}
+		values := [][]driver.Value{{int64(1), "DIRECT"}, {int64(2), "DIRECT"}}
 		if c.mode == "outsider" {
-			values = [][]driver.Value{{int64(3)}, {int64(4)}}
+			values = [][]driver.Value{{int64(3), "DIRECT"}, {int64(4), "DIRECT"}}
 		}
-		return &editRows{[]string{"user_id"}, values}, nil
+		return &editRows{[]string{"user_id", "type"}, values}, nil
 	case strings.Contains(q, "SELECT id FROM conversations"):
 		return &editRows{[]string{"id"}, [][]driver.Value{{int64(9)}}}, nil
 	case strings.Contains(q, "SELECT id,conversation_id"):
 		if !strings.Contains(q, "sender_id=? AND deleted_at IS NULL FOR UPDATE") || args[2].Value != int64(1) {
 			return nil, errors.New("missing sender authorization")
 		}
-		values := [][]driver.Value{{int64(7), int64(9), int64(1), "client", "original", time.Now(), nil, nil, false, ""}}
+		values := [][]driver.Value{{int64(7), int64(9), int64(1), "client", "original", time.Now(), nil, nil, false, "", "Sender"}}
 		if c.mode == "other-sender" {
 			values = nil
 		}
-		return &editRows{[]string{"id", "conversation_id", "sender_id", "client_message_id", "body", "created_at", "edited_at", "reply_to_message_id", "is_forwarded", "reply_body"}, values}, nil
+		return &editRows{[]string{"id", "conversation_id", "sender_id", "client_message_id", "body", "created_at", "edited_at", "reply_to_message_id", "is_forwarded", "reply_body", "sender_name"}, values}, nil
 	case strings.Contains(q, "SELECT body,edited_at"):
 		return &editRows{[]string{"body", "edited_at"}, [][]driver.Value{{"edited", time.Now()}}}, nil
 	}
