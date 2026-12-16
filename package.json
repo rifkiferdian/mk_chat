@@ -7,7 +7,8 @@
     "css:watch": "tailwindcss -i ./web/assets/css/app.css -o ./web/static/css/app.css --watch",
     "build": "npm run assets && npm run css",
     "test:chat": "node --test scripts/chat-actions.test.cjs scripts/chat-edit.test.cjs scripts/chat-notifications.test.cjs scripts/bookmarks.test.cjs",
-    "test:announcements": "node --test scripts/announcements.test.cjs"
+    "test:announcements": "node --test scripts/announcements.test.cjs",
+    "test:staff": "node --test scripts/staff-outlets.test.cjs"
   },
   "devDependencies": {
     "@fontsource/roboto": "5.2.6",

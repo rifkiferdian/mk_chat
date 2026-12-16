@@ -281,6 +281,15 @@ func (r *Repository) Assign(ctx context.Context, p Policy, outlet, user uint64, 
 		return err
 	}
 	defer tx.Rollback()
+	var userActive bool
+	if err = tx.QueryRowContext(ctx, "SELECT is_active FROM users WHERE id=? FOR UPDATE", user).Scan(&userActive); errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	if !remove && !userActive {
+		return ErrInactive
+	}
 	var active bool
 	if err = tx.QueryRowContext(ctx, "SELECT is_active FROM outlets WHERE id=? FOR UPDATE", outlet).Scan(&active); errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
@@ -293,14 +302,6 @@ func (r *Repository) Assign(ctx context.Context, p Policy, outlet, user uint64, 
 	if remove {
 		_, err = tx.ExecContext(ctx, "DELETE FROM outlet_members WHERE outlet_id=? AND user_id=?", outlet, user)
 	} else {
-		if err = tx.QueryRowContext(ctx, "SELECT is_active FROM users WHERE id=? LOCK IN SHARE MODE", user).Scan(&active); errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		} else if err != nil {
-			return err
-		}
-		if !active {
-			return ErrInactive
-		}
 		_, err = tx.ExecContext(ctx, "INSERT INTO outlet_members(outlet_id,user_id,is_hrd) VALUES(?,?,?) ON DUPLICATE KEY UPDATE is_hrd=VALUES(is_hrd)", outlet, user, hrd)
 	}
 	if err != nil {

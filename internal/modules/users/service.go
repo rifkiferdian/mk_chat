@@ -38,6 +38,13 @@ func (s *Service) Options(ctx context.Context) ([]Option, []Option, error) {
 }
 func (s *Service) Create(ctx context.Context, req CreateRequest, actor uint64) (User, error) {
 	normalizeCreate(&req)
+	if req.OutletIDs != nil {
+		ids, err := normalizeOutletIDs(*req.OutletIDs)
+		if err != nil {
+			return User{}, err
+		}
+		req.OutletIDs = &ids
+	}
 	if !valid(req.EmployeeCode, req.Name, req.Email, req.Role) || !security.ValidUserPassword(req.Password) {
 		return User{}, ErrInvalid
 	}
@@ -49,6 +56,13 @@ func (s *Service) Create(ctx context.Context, req CreateRequest, actor uint64) (
 }
 func (s *Service) Update(ctx context.Context, id, actor uint64, req UpdateRequest) (User, error) {
 	normalizeUpdate(&req)
+	if req.OutletIDs != nil {
+		ids, err := normalizeOutletIDs(*req.OutletIDs)
+		if err != nil {
+			return User{}, err
+		}
+		req.OutletIDs = &ids
+	}
 	if !valid(req.EmployeeCode, req.Name, req.Email, req.Role) {
 		return User{}, ErrInvalid
 	}

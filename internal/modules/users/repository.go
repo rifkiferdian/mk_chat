@@ -44,11 +44,17 @@ func (r *Repository) List(ctx context.Context, q string, departmentID uint64, ac
 	if err = rows.Err(); err != nil {
 		return Page{}, err
 	}
+	if err = rows.Close(); err != nil {
+		return Page{}, err
+	}
 	page := Page{Items: items}
 	if len(items) > limit {
 		page.HasMore = true
 		page.Items = items[:limit]
 		page.NextCursor = page.Items[len(page.Items)-1].ID
+	}
+	if err = r.attachOutlets(ctx, page.Items); err != nil {
+		return Page{}, err
 	}
 	return page, nil
 }
@@ -57,7 +63,14 @@ func (r *Repository) Get(ctx context.Context, id uint64) (User, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
-	return u, err
+	if err != nil {
+		return u, err
+	}
+	items := []User{u}
+	if err = r.attachOutlets(ctx, items); err != nil {
+		return User{}, err
+	}
+	return items[0], nil
 }
 func (r *Repository) Options(ctx context.Context) ([]Option, []Option, error) {
 	deps, err := queryOptions(ctx, r.db, `SELECT id,name FROM departments WHERE is_active=1 ORDER BY name`)
@@ -94,6 +107,11 @@ func (r *Repository) Create(ctx context.Context, req CreateRequest, passwordHash
 		return User{}, fmt.Errorf("create user: %w", err)
 	}
 	id, _ := res.LastInsertId()
+	if req.OutletIDs != nil {
+		if err = syncUserOutlets(ctx, tx, uint64(id), actor, *req.OutletIDs); err != nil {
+			return User{}, err
+		}
+	}
 	if err = assignRole(ctx, tx, uint64(id), req.Role); err != nil {
 		return User{}, err
 	}
@@ -124,6 +142,11 @@ func (r *Repository) Update(ctx context.Context, id, actor uint64, req UpdateReq
 		}
 		if !exists {
 			return User{}, ErrNotFound
+		}
+	}
+	if req.OutletIDs != nil {
+		if err = syncUserOutlets(ctx, tx, id, actor, *req.OutletIDs); err != nil {
+			return User{}, err
 		}
 	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM model_has_roles WHERE model_type='User' AND model_id=?`, id); err != nil {

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"company-chat/internal/modules/auth"
+	"company-chat/internal/platform/httpx"
 	"github.com/gin-gonic/gin"
 )
 
@@ -32,7 +33,7 @@ func RequireAuth(service Authenticator, timeout time.Duration) gin.HandlerFunc {
 	}
 }
 
-func RequireWebAuth(service Authenticator, timeout time.Duration) gin.HandlerFunc {
+func RequireWebAuth(service Authenticator, timeout time.Duration, navigation ...Authorizer) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, _ := auth.TokenFromRequest(c)
 		if token == "" {
@@ -47,6 +48,14 @@ func RequireWebAuth(service Authenticator, timeout time.Duration) gin.HandlerFun
 			c.Redirect(303, "/login")
 			c.Abort()
 			return
+		}
+		if len(navigation) > 0 && navigation[0] != nil {
+			allowed, permissionErr := navigation[0].HasPermission(ctx, user.ID, "outlets.manage")
+			if permissionErr != nil {
+				httpx.Error(c, 500, "Gagal memuat izin navigasi")
+				return
+			}
+			user.CanManageOutlets = allowed
 		}
 		auth.SetCurrentUser(c, user)
 		auth.SetCurrentSession(c, session)

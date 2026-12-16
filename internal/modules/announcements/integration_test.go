@@ -15,6 +15,7 @@ import (
 
 	"company-chat/internal/config"
 	"company-chat/internal/modules/rbac"
+	"company-chat/internal/modules/users"
 	"github.com/go-sql-driver/mysql"
 	"github.com/joho/godotenv"
 	"github.com/pressly/goose/v3"
@@ -184,8 +185,84 @@ func TestAnnouncementOutletIsolationIntegration(t *testing.T) {
 	if _, err = repo.Get(ctx, staffA, publishedA); !errors.Is(err, ErrNotFound) {
 		t.Fatal("removed outlet member still reads local announcement")
 	}
+	userRepo := users.NewRepository(db)
+	userService := users.NewService(userRepo)
+	multiIDs := []uint64{outletB, outletA, outletA}
+	multi, err := userService.Create(ctx, users.CreateRequest{EmployeeCode: "MULTI", Name: "Multi outlet employee", Email: "multi@example.test", Password: "Abc123", Role: "staff", OutletIDs: &multiIDs}, 1)
+	if err != nil || len(multi.Outlets) != 2 {
+		t.Fatalf("multi outlet creation: %#v %v", multi, err)
+	}
+	if err = repo.Assign(ctx, central, outletA, multi.ID, true, false); err != nil {
+		t.Fatal(err)
+	}
+	retained := []uint64{outletA, outletB}
+	updateUser := users.UpdateRequest{EmployeeCode: multi.EmployeeCode, Name: "Updated employee", Email: multi.Email, Role: "staff", OutletIDs: &retained}
+	multi, err = userService.Update(ctx, multi.ID, 1, updateUser)
+	if err != nil || len(multi.Outlets) != 2 {
+		t.Fatalf("multi outlet update: %#v %v", multi, err)
+	}
+	hrdRetained := false
+	for _, outlet := range multi.Outlets {
+		if outlet.ID == outletA && outlet.HRD {
+			hrdRetained = true
+		}
+	}
+	if !hrdRetained {
+		t.Fatal("staff update removed existing outlet HRD responsibility")
+	}
+	updateUser.OutletIDs = nil
+	updateUser.Name = "Name only changed"
+	multi, err = userService.Update(ctx, multi.ID, 1, updateUser)
+	if err != nil || len(multi.Outlets) != 2 {
+		t.Fatalf("omitted assignments were cleared: %v", err)
+	}
+	invalidIDs := []uint64{9999999}
+	updateUser.OutletIDs = &invalidIDs
+	updateUser.Name = "Must roll back"
+	if _, err = userService.Update(ctx, multi.ID, 1, updateUser); !errors.Is(err, users.ErrOutlet) {
+		t.Fatalf("invalid outlet accepted: %v", err)
+	}
+	multi, err = userRepo.Get(ctx, multi.ID)
+	if err != nil || multi.Name != "Name only changed" || len(multi.Outlets) != 2 {
+		t.Fatal("staff and outlet changes were not atomic")
+	}
+	db.SetMaxOpenConns(1)
+	staffPage, err := userRepo.List(ctx, "MULTI", 0, nil, 0, 20)
+	db.SetMaxOpenConns(25)
+	if err != nil || len(staffPage.Items) != 1 || len(staffPage.Items[0].Outlets) != 2 {
+		t.Fatalf("staff list missing outlet metadata: %#v %v", staffPage, err)
+	}
+	cleared := []uint64{}
+	updateUser.Name = multi.Name
+	updateUser.OutletIDs = &cleared
+	multi, err = userService.Update(ctx, multi.ID, 1, updateUser)
+	if err != nil || len(multi.Outlets) != 0 {
+		t.Fatal("explicit empty outlet list did not clear assignments")
+	}
+	updateUser.OutletIDs = &retained
+	multi, err = userService.Update(ctx, multi.ID, 1, updateUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, outlet := range multi.Outlets {
+		if outlet.HRD {
+			t.Fatal("new staff assignment automatically grants HRD responsibility")
+		}
+	}
 	if _, err = repo.SaveOutlet(ctx, central, outletB, OutletRequest{Name: "Outlet B", Active: false}); err != nil {
 		t.Fatal(err)
+	}
+	multi, err = userService.Update(ctx, multi.ID, 1, updateUser)
+	if err != nil || len(multi.Outlets) != 2 {
+		t.Fatalf("inactive retained assignment could not be preserved: %v", err)
+	}
+	_, err = userService.Create(ctx, users.CreateRequest{EmployeeCode: "INACTIVE", Name: "Inactive assignment", Email: "inactive@example.test", Password: "Abc123", Role: "staff", OutletIDs: &retained}, 1)
+	if !errors.Is(err, users.ErrOutlet) {
+		t.Fatal("new staff could be assigned to inactive outlet")
+	}
+	var invalidCount int
+	if err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE employee_code='INACTIVE'").Scan(&invalidCount); err != nil || invalidCount != 0 {
+		t.Fatal("failed staff creation left a partial account")
 	}
 	if _, err = repo.Get(ctx, staffB, publishedB); !errors.Is(err, ErrNotFound) {
 		t.Fatal("inactive outlet announcement visible")

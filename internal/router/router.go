@@ -56,13 +56,14 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	authService := auth.NewService(authRepo, cfg.Session.TTL)
 	csrfManager := security.NewCSRF(cfg.Session.Secret)
 	authHandler := auth.NewHandler(authService, cfg, csrfManager, security.NewLoginLimiter(cfg.Auth.LoginAttempts, cfg.Auth.LoginWindow), security.NewLoginLimiter(cfg.Auth.LoginIPAttempts, cfg.Auth.LoginWindow))
+	rbacService := rbac.NewService(rbac.NewRepository(db))
 	requireAuth := middleware.RequireAuth(authService, cfg.Database.QueryTimeout)
-	requireWebAuth := middleware.RequireWebAuth(authService, cfg.Database.QueryTimeout)
+	requireWebAuth := middleware.RequireWebAuth(authService, cfg.Database.QueryTimeout, rbacService)
 	auth.RegisterWebRoutes(r, authHandler, requireWebAuth)
 	auth.RegisterAPIRoutes(r.Group("/api/v1"), authHandler, requireAuth)
 	dashboardHandler := dashboard.NewHandler(dashboard.NewService(dashboard.NewRepository(db)), cfg, csrfManager)
 	dashboard.RegisterRoutes(r, dashboardHandler, requireWebAuth)
-	rbacService := rbac.NewService(rbac.NewRepository(db))
+
 	permission := func(name string) gin.HandlerFunc {
 		return middleware.RequirePermission(rbacService, cfg.Database.QueryTimeout, name)
 	}

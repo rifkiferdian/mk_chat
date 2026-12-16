@@ -100,6 +100,9 @@ func (h *Handler) Create(c *gin.Context) {
 			return
 		}
 	}
+	if req.OutletIDs != nil && !h.outletPermission(c, ctx, actor.ID) {
+		return
+	}
 	u, err := h.service.Create(ctx, req, actor.ID)
 	h.write(c, u, err, http.StatusCreated)
 }
@@ -135,6 +138,9 @@ func (h *Handler) Update(c *gin.Context) {
 			httpx.Error(c, 403, "Anda tidak diizinkan mengubah role")
 			return
 		}
+	}
+	if req.OutletIDs != nil && !h.outletPermission(c, ctx, actor.ID) {
+		return
 	}
 	u, err := h.service.Update(ctx, id, actor.ID, req)
 	h.write(c, u, err, http.StatusOK)
@@ -196,6 +202,11 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 	httpx.Success(c, 200, "Password berhasil direset", gin.H{}, nil)
 }
 func (h *Handler) write(c *gin.Context, u User, err error, status int) {
+	if errors.Is(err, ErrOutlet) {
+		httpx.Error(c, 400, err.Error())
+		return
+	}
+
 	if errors.Is(err, ErrInvalid) {
 		httpx.Error(c, 400, "Data staff tidak valid")
 		return
@@ -226,4 +237,17 @@ func userID(c *gin.Context) (uint64, bool) {
 		return 0, false
 	}
 	return id, true
+}
+
+func (h *Handler) outletPermission(c *gin.Context, ctx context.Context, actor uint64) bool {
+	allowed, err := h.authorizer.HasPermission(ctx, actor, "outlets.manage")
+	if err != nil {
+		httpx.Error(c, 500, "Gagal memeriksa izin outlet")
+		return false
+	}
+	if !allowed {
+		httpx.Error(c, 403, "Penugasan outlet hanya dapat diubah oleh admin atau HRD pusat")
+		return false
+	}
+	return true
 }
