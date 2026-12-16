@@ -36,7 +36,7 @@ func (f *fakeStore) SetAvatar(context.Context, uint64, string) (string, error) {
 func TestChangePassword(t *testing.T) {
 	hash, _ := security.HashPassword("Current-Password-42")
 	f := &fakeStore{hash: hash}
-	err := NewService(f).ChangePassword(context.Background(), 1, 2, "Current-Password-42", "New-Password-2026")
+	err := NewService(f).ChangePassword(context.Background(), 1, 2, "Current-Password-42", "Abc123")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestChangePassword(t *testing.T) {
 }
 func TestChangePasswordRejectsWrongCurrent(t *testing.T) {
 	hash, _ := security.HashPassword("Current-Password-42")
-	err := NewService(&fakeStore{hash: hash}).ChangePassword(context.Background(), 1, 2, "wrong-password", "New-Password-2026")
+	err := NewService(&fakeStore{hash: hash}).ChangePassword(context.Background(), 1, 2, "wrong-password", "Abc123")
 	if !errors.Is(err, ErrWrongPassword) {
 		t.Fatalf("got %v", err)
 	}

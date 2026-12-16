@@ -47,6 +47,9 @@ func (s *Service) ChangePassword(ctx context.Context, userID, sessionID uint64, 
 	if err != nil || !ok {
 		return ErrWrongPassword
 	}
+	if !security.ValidUserPassword(next) {
+		return ErrInvalid
+	}
 	newHash, err := security.HashPassword(next)
 	if err != nil {
 		return ErrInvalid

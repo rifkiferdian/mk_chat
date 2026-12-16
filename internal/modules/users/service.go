@@ -38,7 +38,7 @@ func (s *Service) Options(ctx context.Context) ([]Option, []Option, error) {
 }
 func (s *Service) Create(ctx context.Context, req CreateRequest, actor uint64) (User, error) {
 	normalizeCreate(&req)
-	if !valid(req.EmployeeCode, req.Name, req.Email, req.Role) {
+	if !valid(req.EmployeeCode, req.Name, req.Email, req.Role) || !security.ValidUserPassword(req.Password) {
 		return User{}, ErrInvalid
 	}
 	hash, err := security.HashPassword(req.Password)
@@ -61,6 +61,9 @@ func (s *Service) SetStatus(ctx context.Context, id, actor uint64, active bool) 
 	return s.repo.SetStatus(ctx, id, actor, active)
 }
 func (s *Service) ResetPassword(ctx context.Context, id, actor uint64, password string) error {
+	if !security.ValidUserPassword(password) {
+		return ErrInvalid
+	}
 	hash, err := security.HashPassword(password)
 	if err != nil {
 		return ErrInvalid

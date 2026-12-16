@@ -11,6 +11,7 @@ import (
 	"company-chat/internal/config"
 	"company-chat/internal/middleware"
 	"company-chat/internal/modules/auth"
+	"company-chat/internal/modules/chat"
 	"company-chat/internal/modules/dashboard"
 	"company-chat/internal/modules/departments"
 	"company-chat/internal/modules/profile"
@@ -30,6 +31,10 @@ type response struct {
 }
 
 func New(cfg config.Config, db *sql.DB) (*gin.Engine, error) {
+	return NewWithContext(context.Background(), cfg, db)
+}
+
+func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.Engine, error) {
 	if cfg.App.Environment == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -78,6 +83,25 @@ func New(cfg config.Config, db *sql.DB) (*gin.Engine, error) {
 	profileHandler := profile.NewHandler(profile.NewService(profile.NewRepository(db)), privateStorage, cfg)
 	profile.RegisterWeb(r, profileHandler, requireWebAuth)
 	profile.RegisterAPI(r.Group("/api/v1"), profileHandler, requireAuth, csrfGuard)
+	chatHub := chat.NewHub()
+	if ctx.Done() != nil {
+		go func() { <-ctx.Done(); chatHub.Close() }()
+	}
+	chatHandler := chat.NewHandler(chat.NewRepository(db), chatHub, authService, cfg)
+	r.GET("/chat", requireWebAuth, chatHandler.Page)
+	chatAPI := r.Group("/api/v1/chat", requireAuth)
+	chatAPI.GET("/people", chatHandler.People)
+	chatAPI.GET("/notifications", chatHandler.Notifications)
+	chatAPI.GET("/unread", chatHandler.Unread)
+	chatAPI.POST("/conversations/:id/read", csrfGuard, chatHandler.MarkRead)
+	chatAPI.GET("/conversations", chatHandler.List)
+	chatAPI.POST("/direct", csrfGuard, chatHandler.Direct)
+	chatAPI.GET("/conversations/:id/messages", chatHandler.History)
+	chatAPI.PATCH("/conversations/:id/messages/:messageID", csrfGuard, chatHandler.Edit)
+	chatAPI.GET("/conversations/:id/saved", chatHandler.Saved)
+	chatAPI.PUT("/conversations/:id/messages/:messageID/flags/:kind", csrfGuard, chatHandler.Flag)
+	chatAPI.POST("/conversations/:id/messages/:messageID/forward", csrfGuard, chatHandler.Forward)
+	chatAPI.GET("/ws", chatHandler.Socket)
 	r.GET("/health", func(c *gin.Context) {
 		ctx, cancel := contextWithTimeout(c, cfg.Database.QueryTimeout)
 		defer cancel()

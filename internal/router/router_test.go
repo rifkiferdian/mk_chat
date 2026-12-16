@@ -1,10 +1,12 @@
 package router
 
 import (
+	"bytes"
 	"company-chat/internal/config"
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"html/template"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +16,38 @@ import (
 )
 
 type testDriver struct{}
+
+func TestChatEndpointsRequireAuthentication(t *testing.T) {
+	db, _ := sql.Open("router-test", "")
+	defer db.Close()
+	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}}
+	r, err := New(cfg, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, endpoint := range []struct{ method, path string }{
+		{"GET", "/api/v1/chat/unread"}, {"POST", "/api/v1/chat/conversations/1/read"}, {"GET", "/api/v1/chat/notifications"}, {"GET", "/api/v1/chat/people"}, {"GET", "/api/v1/chat/conversations"},
+		{"PATCH", "/api/v1/chat/conversations/1/messages/1"},
+		{"GET", "/api/v1/chat/conversations/1/saved"},
+		{"PUT", "/api/v1/chat/conversations/1/messages/1/flags/star"},
+		{"PUT", "/api/v1/chat/conversations/1/messages/1/flags/pin"},
+		{"POST", "/api/v1/chat/conversations/1/messages/1/forward"},
+		{"POST", "/api/v1/chat/direct"}, {"GET", "/api/v1/chat/conversations/1/messages"},
+		{"GET", "/api/v1/chat/ws"},
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(endpoint.method, endpoint.path, nil))
+		if w.Code != http.StatusUnauthorized {
+			t.Errorf("%s: status %d", endpoint.path, w.Code)
+		}
+	}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("GET", "/chat", nil))
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("chat page status %d", w.Code)
+	}
+}
+
 type testConn struct{}
 
 func (testDriver) Open(string) (driver.Conn, error)  { return testConn{}, nil }
@@ -69,5 +103,26 @@ func TestLoginPageRendersForm(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("response missing %q", want)
 		}
+	}
+}
+
+func TestChatRegistersBeforeAlpineStarts(t *testing.T) {
+	templates, err := template.ParseGlob("../../web/templates/*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page bytes.Buffer
+	err = templates.ExecuteTemplate(&page, "chat", map[string]any{
+		"AppName": "Company Chat", "Active": "chat",
+		"User": map[string]any{"ID": 1, "Name": "Test User", "EmployeeCode": "EMP001"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := page.String()
+	chatScript := strings.Index(html, "src=\"/static/js/chat.js")
+	alpineScript := strings.Index(html, "src=\"/static/vendor/alpine.min.js\"")
+	if chatScript < 0 || alpineScript < 0 || chatScript > alpineScript {
+		t.Fatal("chat component must register before deferred Alpine script starts")
 	}
 }

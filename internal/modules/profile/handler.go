@@ -68,7 +68,7 @@ func (h *Handler) Update(c *gin.Context) {
 func (h *Handler) Password(c *gin.Context) {
 	var req PasswordRequest
 	if c.ShouldBindJSON(&req) != nil {
-		httpx.Error(c, 400, "Password baru minimal 12 karakter")
+		httpx.Error(c, 400, "Password baru minimal 6 karakter dan hanya boleh berisi huruf dan angka")
 		return
 	}
 	u, _ := auth.CurrentUser(c)
@@ -81,7 +81,7 @@ func (h *Handler) Password(c *gin.Context) {
 		return
 	}
 	if errors.Is(err, ErrInvalid) {
-		httpx.Error(c, 400, "Password baru minimal 12 karakter")
+		httpx.Error(c, 400, "Password baru minimal 6 karakter dan hanya boleh berisi huruf dan angka")
 		return
 	}
 	if err != nil {

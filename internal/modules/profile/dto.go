@@ -8,5 +8,5 @@ type UpdateRequest struct {
 }
 type PasswordRequest struct {
 	CurrentPassword string `json:"current_password" binding:"required,max=1024"`
-	NewPassword     string `json:"new_password" binding:"required,min=12,max=1024"`
+	NewPassword     string `json:"new_password" binding:"required,min=6,max=1024,alphanum"`
 }

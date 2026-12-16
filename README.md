@@ -128,3 +128,38 @@ UI tersedia di `/profile`. Avatar disimpan melalui abstraksi private local stora
 
 Dashboard menampilkan staff/departemen terbaru dan aktivitas audit sesuai permission pengguna. Menu Staff, Departemen, RBAC, dan Profil diaktifkan sesuai permission yang dimiliki akun.
 
+## Chat pribadi dan WebSocket
+
+Buka `/chat` dari menu Chat. Cari nama/kode pegawai aktif, pilih pegawai, lalu kirim pesan. Riwayat dimuat 50 pesan per halaman; daftar menampilkan 100 percakapan terbaru dan direktori menampilkan seluruh pegawai aktif selain pengguna sendiri. Percakapan langsung menggunakan kunci pasangan unik sehingga tidak terduplikasi ketika kedua pegawai memulai chat bersamaan.
+
+- `GET /api/v1/chat/people?q=...`: direktori pegawai aktif (tanpa membutuhkan permission administrasi staff).
+- `GET /api/v1/chat/conversations`: daftar percakapan milik pengguna.
+- `POST /api/v1/chat/direct`: JSON `{"user_id":2}`; cookie auth membutuhkan header CSRF.
+- `GET /api/v1/chat/conversations/:id/messages?before_id=123`: riwayat terbaru dahulu, maksimal 50 pesan.
+- `GET /api/v1/chat/ws`: upgrade WebSocket, autentikasi cookie atau bearer header (bukan token di URL). Browser wajib mengirim Origin yang sesuai host atau `APP_BASE_URL`.
+
+Kirim frame JSON `{"conversation_id":1,"client_message_id":"68ed7536-755c-491e-95cf-e1a42adebb72","body":"Halo"}`. Server mengirim `{"type":"message.created","message":{...}}` ke seluruh koneksi kedua anggota **setelah transaksi commit**. Frame ini juga merupakan acknowledgment untuk pengirim. Retry harus memakai UUID dan isi yang sama; UUID yang digunakan ulang untuk percakapan/isi berbeda ditolak. Kegagalan menghasilkan `message.error` dengan `client_message_id`. Pesan maksimal 4.000 karakter Unicode.
+
+Satu reader dan satu writer goroutine per koneksi; antrean writer dibatasi 64 event, maksimal 8 koneksi per akun, dan pengiriman dibatasi burst 20 / berkelanjutan 5 pesan per detik per koneksi. Klien lambat diputus agar tidak menahan klien lain. Ada ping/pong, deadline, pemeriksaan session berkala dan setiap pengiriman, serta penutupan socket saat shutdown. Hak baca/kirim diperiksa berdasarkan keanggotaan aktif, termasuk untuk super-admin.
+
+Browser menggunakan reconnect dengan exponential backoff/jitter, memuat ulang riwayat terbaru, dan retry idempoten untuk pesan belum terkonfirmasi. Antrean pesan hanya berada di memori tab, bukan penyimpanan permanen; jangan menutup tab ketika pesan masih menunggu konfirmasi. Pesan tersimpan tetap dapat dimuat melalui riwayat dan pagination setelah offline.
+
+Hub real-time saat ini **satu proses server**. Untuk beberapa instance, tambahkan broker pub/sub bersama agar event menjangkau koneksi pada instance lain. Reverse proxy harus meneruskan header Upgrade/Connection dan memberi idle timeout lebih panjang dari interval ping 25 detik. Jalankan HTTPS/WSS di production.
+
+Verifikasi manual: login dua akun berbeda di dua profil browser, mulai chat, kirim pesan dua arah, putus/sambungkan jaringan, dan periksa bahwa retry tidak menggandakan pesan. Akun ketiga tidak boleh membaca riwayat atau mengirim ke ID percakapan tersebut.
+
+
+### Aksi pesan
+
+Menu titik tiga pada pesan menyediakan Balas, Salin, Teruskan, Bintang, Pin, dan Edit (khusus pengirim, kurang dari 2 menit). Balasan menyimpan referensi pesan dalam percakapan yang sama. Teruskan memilih pengguna aktif dan menyalin isi pesan melalui server dengan penanda Diteruskan. Bintang bersifat pribadi; pin terlihat oleh kedua peserta. Daftar bintang dan pin tersedia melalui ikon pada header percakapan.
+
+- `GET /api/v1/chat/conversations/:id/saved`: pesan berbintang milik pengguna dan pesan yang disematkan pada percakapan.
+- `PUT /api/v1/chat/conversations/:id/messages/:messageID/flags/:kind`: kind `star` atau `pin`, body `{"enabled":true}`.
+- `POST /api/v1/chat/conversations/:id/messages/:messageID/forward`: body `{"user_id":2,"client_message_id":"UUID"}`; server memeriksa akses pesan asal dan penerima.
+- Frame kirim WebSocket menerima `reply_to_message_id` opsional. Event `message.flags` memperbarui bintang/pin tanpa notifikasi pesan baru.
+
+Migrasi `00003_message_forwarding.sql` menambahkan kolom `messages.is_forwarded` dan dijalankan otomatis saat server dimulai. Restart server setelah memperbarui kode. Jalankan `npm run test:chat` untuk tes JavaScript dan `go test ./...` untuk tes server.
+
+Notifikasi berjalan pada seluruh halaman setelah login. Status judul tab, penanda pesan yang sudah diproses, dan aktivasi audio disimpan di sessionStorage per pengguna/tab agar bertahan saat berpindah menu. `GET /api/v1/chat/notifications` menetapkan cursor awal; `?after_id=ID` mengambil maksimal 100 pesan masuk sejak cursor untuk memulihkan event yang terlewat saat navigasi/reconnect. Suara memakai premium-message.wav dan tetap mengikuti izin autoplay browser.
+
+Badge pesan belum dibaca di kartu percakapan menggunakan `GET /api/v1/chat/unread`. Status baca disimpan pada `conversation_members.last_read_message_id` melalui `POST /api/v1/chat/conversations/:id/read` dengan `last_message_id` dari riwayat yang benar-benar dimuat. Pesan sendiri tidak dihitung, marker tidak bisa mundur, dan event `conversation.read` menyelaraskan perangkat milik pengguna yang sama. Tidak memerlukan migrasi tambahan.

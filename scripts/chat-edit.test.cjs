@@ -1,0 +1,4 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('fs'),vm=require('vm');
+function page(){let factory;vm.runInNewContext(fs.readFileSync('web/assets/js/chat.js','utf8'),{document:{addEventListener:(_,cb)=>cb()},Alpine:{data:(_,f)=>factory=f}});return factory();}
+test('only sender can edit before two minute boundary',()=>{const p=page();p.uid=1;p.now=Date.now();const m={sender_id:1,created_at:new Date(p.now-119999).toISOString()};assert.equal(p.canEdit(m),true);m.created_at=new Date(p.now-120000).toISOString();assert.equal(p.canEdit(m),false);m.created_at=new Date(p.now-1000).toISOString();m.sender_id=2;assert.equal(p.canEdit(m),false);});
+test('stale history cannot replace an edited message',()=>{const p=page();const m={id:1,sender_id:2,body:'edited',edited_at:'2026-12-16T12:01:00Z'};p.merge([m]);p.merge([{id:1,sender_id:2,body:'original'}]);assert.equal(p.messages[0].body,'edited');});

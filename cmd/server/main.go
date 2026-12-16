@@ -55,7 +55,7 @@ func run() error {
 	} else if cfg.Bootstrap.Email != "" {
 		slog.Info("bootstrap_complete", "email", cfg.Bootstrap.Email)
 	}
-	engine, err := router.New(cfg, db)
+	engine, err := router.NewWithContext(ctx, cfg, db)
 	if err != nil {
 		return err
 	}

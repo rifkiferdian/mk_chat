@@ -47,3 +47,35 @@ func TestDeletePropagatesInUse(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestCreateGeneratesCodeWhenOmitted(t *testing.T) {
+	s := NewService(&fakeStore{})
+	first, err := s.Create(context.Background(), SaveRequest{Name: "Finance"}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.Create(context.Background(), SaveRequest{Code: "  ", Name: "Operations"}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !codePattern.MatchString(first.Code) || len(first.Code) != 20 || first.Code[:4] != "DEP-" {
+		t.Fatalf("invalid generated code: %q", first.Code)
+	}
+	if first.Code == second.Code {
+		t.Fatal("generated codes must differ")
+	}
+}
+
+func TestCreateWithoutCodeStillValidatesName(t *testing.T) {
+	_, err := NewService(&fakeStore{}).Create(context.Background(), SaveRequest{Name: " "}, 1)
+	if !errors.Is(err, ErrInvalid) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestUpdateRequiresExistingCode(t *testing.T) {
+	_, err := NewService(&fakeStore{}).Update(context.Background(), 1, 1, SaveRequest{Name: "Finance"})
+	if !errors.Is(err, ErrInvalid) {
+		t.Fatalf("got %v", err)
+	}
+}

@@ -2,6 +2,8 @@ package departments
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"regexp"
 	"strings"
@@ -24,6 +26,13 @@ func (s *Service) List(ctx context.Context, q string, active *bool) ([]Departmen
 }
 func (s *Service) Create(ctx context.Context, req SaveRequest, actor uint64) (Department, error) {
 	normalize(&req)
+	if req.Code == "" {
+		var value [8]byte
+		if _, err := rand.Read(value[:]); err != nil {
+			return Department{}, err
+		}
+		req.Code = "DEP-" + strings.ToUpper(hex.EncodeToString(value[:]))
+	}
 	if !valid(req) {
 		return Department{}, ErrInvalid
 	}

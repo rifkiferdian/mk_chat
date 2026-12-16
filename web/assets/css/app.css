@@ -50,3 +50,132 @@
   .header-primary { @apply rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-500/20 transition hover:bg-brand-600; }
   .mobile-link { @apply flex flex-col items-center gap-1 py-1 text-[10px] text-slate-500; }
 }
+
+@layer components {
+  .chat-main { @apply flex flex-col; height: calc(100dvh - 65px); min-height: 440px; }
+  .chat-page-header { @apply flex shrink-0 items-center justify-between gap-3 px-4 py-5 sm:px-8 sm:py-6; }
+  .chat-connection { @apply hidden items-center gap-2 text-xs font-medium text-slate-500 sm:flex dark:text-slate-400; }
+  .chat-icon-button { @apply grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-brand-300 hover:text-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-slate-700 dark:bg-slate-900; }
+  .chat-workspace { @apply mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mx-8 sm:mb-6 dark:border-slate-800 dark:bg-slate-900; }
+  .chat-list { @apply w-full shrink-0 flex-col border-r border-slate-100 md:w-72 xl:w-80 dark:border-slate-800; }
+  .chat-search { @apply flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 transition focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-500/10 dark:border-slate-700 dark:bg-slate-800; }
+  .chat-search input { @apply min-w-0 flex-1 border-0 bg-transparent py-3 text-xs outline-none placeholder:text-slate-400; }
+  .chat-list-scroll { @apply min-h-0 flex-1 overflow-y-auto px-3; }
+  .chat-list-label { @apply px-3 pb-3 pt-2 text-[10px] font-bold uppercase tracking-widest text-slate-400; }
+  .chat-person { @apply mb-1 flex min-h-[60px] w-full items-center gap-2.5 rounded-xl border border-slate-100 bg-white px-3 py-2.5 text-left transition duration-200 hover:border-brand-200 hover:bg-brand-50/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-800 dark:hover:bg-slate-800; }
+  .chat-contact-avatar { @apply size-9 rounded-xl text-xs; }
+  .chat-person-action { @apply grid size-7 shrink-0 place-items-center rounded-full bg-slate-50 text-xs text-slate-400 transition group-hover:bg-brand-100 group-hover:text-brand-600 dark:bg-slate-800 dark:group-hover:bg-brand-950 dark:group-hover:text-brand-300; }
+  .chat-person-active .chat-person-action { @apply bg-brand-100 text-brand-600 dark:bg-brand-900/50 dark:text-brand-300; }
+  .chat-person-active { @apply border-brand-100 bg-brand-50 hover:bg-brand-50 dark:border-brand-900/50 dark:bg-brand-950/30 dark:hover:bg-brand-950/30; }
+  .chat-avatar { @apply flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-100 text-sm font-bold text-brand-700 ring-2 ring-white dark:bg-brand-950 dark:text-brand-300 dark:ring-slate-900; }
+  .chat-avatar-orange { @apply bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300; }
+  .chat-avatar-blue { @apply bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300; }
+  .chat-avatar-purple { @apply bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300; }
+  .chat-avatar-green { @apply bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300; }
+  .chat-content { @apply relative min-w-0 flex-1 flex-col bg-slate-50/60 dark:bg-slate-950/50; }
+  .chat-empty { @apply m-auto flex w-full flex-col items-center px-6 py-10 text-center; }
+  .chat-empty-art { @apply relative mb-10 flex size-40 items-center justify-center; }
+  .chat-orbit { @apply absolute rounded-full border border-brand-200/60 dark:border-brand-900/50; }
+  .chat-orbit-one { @apply inset-0; }
+  .chat-orbit-two { @apply -inset-5 border-dashed; }
+  .chat-empty-icon { @apply relative grid size-24 -rotate-12 place-items-center rounded-[28px] bg-gradient-to-br from-brand-400 to-brand-600 text-4xl text-white shadow-xl shadow-brand-500/20; }
+  .chat-art-spark { @apply absolute right-0 top-2 grid size-10 place-items-center rounded-2xl border-4 border-slate-50 bg-amber-100 text-amber-500 dark:border-slate-900 dark:bg-amber-900; }
+  .chat-conversation-header { @apply z-10 flex shrink-0 items-center gap-3 border-b border-slate-100 bg-white px-4 py-4 sm:px-6 dark:border-slate-800 dark:bg-slate-900; }
+  .chat-timeline {
+    @apply min-h-0 flex-1 overflow-y-auto py-6;
+    padding-inline: max(clamp(20px, 6%, 64px), calc((100% - 880px) / 2));
+    background-color: #f8f6f2;
+    background-image: radial-gradient(ellipse at 8% 0%, rgb(255 192 126 / .12), transparent 65%), url('/static/images/chat-pattern.svg');
+    background-size: 100% 100%, 360px 280px;
+    background-repeat: no-repeat, repeat;
+    overflow-wrap: anywhere;
+  }
+  .dark .chat-timeline {
+    background-color: #1d232d;
+    background-image: radial-gradient(ellipse at 8% 0%, rgb(255 153 61 / .04), transparent 65%), url('/static/images/chat-pattern.svg');
+    background-blend-mode: normal, soft-light;
+  }
+  .chat-message-avatar { @apply size-7 rounded-lg text-[10px]; }
+  .chat-date { @apply mb-6 mt-2 flex justify-center; }
+  .chat-date span { @apply rounded-full border border-slate-200/70 bg-white/90 px-3 py-1 text-[10px] font-medium text-slate-400 dark:border-slate-700 dark:bg-slate-900; }
+  .chat-bubble { @apply relative w-fit rounded-lg px-2.5 py-1.5 shadow-sm; max-width: min(85%, 480px); overflow-wrap: anywhere; }
+  .chat-message-row { @apply mb-2; }
+  .chat-bubble::before { content: ''; position: absolute; top: 0; width: 9px; height: 10px; background: inherit; }
+  .chat-bubble-out::before { right: -7px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .chat-bubble-in::before { left: -7px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  .chat-message-line { @apply relative text-[13px] leading-5; }
+  .chat-message-text { @apply whitespace-pre-wrap; overflow-wrap: anywhere; }
+  .chat-message-text::after { content: ''; display: inline-block; width: 64px; height: 0; }
+  .chat-message-line-wide .chat-message-text::after { width: 112px; }
+  .chat-message-meta { @apply absolute -bottom-0.5 right-0 inline-flex items-center gap-1 whitespace-nowrap text-[9px] leading-4; color: rgb(255 255 255 / .75); }
+  .chat-bubble-in .chat-message-meta { @apply text-slate-400; }
+  .chat-bubble-action { @apply absolute -right-1 -top-1 z-10 grid size-6 place-items-center rounded-full bg-brand-600 text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus:opacity-100; }
+  .chat-bubble-in .chat-bubble-action { @apply bg-white text-slate-500 dark:bg-slate-800 dark:text-slate-300; }
+  .chat-bubble-out { @apply rounded-tr-none bg-brand-500 text-white dark:bg-brand-700; }
+  .chat-bubble-in { @apply rounded-tl-none bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-100; }
+  .chat-composer { @apply shrink-0 border-t border-slate-100 bg-white p-3 sm:px-6 sm:py-4 dark:border-slate-800 dark:bg-slate-900; }
+  .chat-composer-box { @apply flex items-end gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-2 transition focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-500/10 dark:border-slate-700 dark:bg-slate-800; }
+  .chat-textarea { @apply min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-sm leading-6 outline-none placeholder:text-slate-400; }
+  .chat-send { @apply grid size-11 shrink-0 place-items-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/20 transition hover:bg-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none; }
+}
+@media (min-width: 1024px) { .chat-main { height: 100dvh; } }
+@media (max-width: 639px) { .chat-page-header .header-eyebrow { font-size: 9px; } }
+
+@layer components {
+ .chat-message-menu { @apply absolute z-30 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-left text-slate-700 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200; }
+ .chat-message-menu button { @apply flex min-h-10 w-full items-center gap-3 px-4 py-2 text-xs transition hover:bg-brand-50 hover:text-brand-600 focus-visible:bg-brand-50 focus-visible:text-brand-600 disabled:opacity-50 dark:hover:bg-slate-800 dark:focus-visible:bg-slate-800; }
+ .chat-message-menu i { @apply w-4 text-center; }
+ .chat-quote { @apply rounded-lg border-l-2 border-current bg-black/5 px-3 py-2; }
+}
+
+@media (hover: none) { .chat-bubble-action { opacity: .7; width: 20px; height: 20px; right: -12px; top: -6px; } }
+
+/* Shared chat scrollbar: subtle at rest, orange when interacting. */
+.chat-scroll {
+  --chat-scroll-thumb: #fdba74;
+  --chat-scroll-hover: #fb923c;
+  --chat-scroll-active: #f56800;
+  scrollbar-width: thin;
+  scrollbar-color: var(--chat-scroll-thumb) transparent;
+  scrollbar-gutter: stable;
+  overscroll-behavior-y: contain;
+}
+.dark .chat-scroll {
+  --chat-scroll-thumb: #78543a;
+  --chat-scroll-hover: #c7773c;
+  --chat-scroll-active: #fb923c;
+}
+.chat-scroll:hover,
+.chat-scroll:focus-within {
+  scrollbar-color: var(--chat-scroll-hover) transparent;
+}
+.chat-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.chat-scroll::-webkit-scrollbar-track { background: transparent; margin-block: 8px; }
+.chat-scroll::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--chat-scroll-thumb);
+  background-clip: padding-box;
+}
+.chat-scroll:hover::-webkit-scrollbar-thumb,
+.chat-scroll:focus-within::-webkit-scrollbar-thumb { background-color: var(--chat-scroll-hover); }
+.chat-scroll::-webkit-scrollbar-thumb:active { background-color: var(--chat-scroll-active); }
+.chat-scroll::-webkit-scrollbar-corner { background: transparent; }
+.chat-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+@supports selector(::-webkit-scrollbar) {
+  .chat-scroll,
+  .chat-scroll:hover,
+  .chat-scroll:focus-within { scrollbar-width: auto; scrollbar-color: auto; }
+}
+@media (forced-colors: active) {
+  .chat-scroll,
+  .chat-scroll:hover,
+  .chat-scroll:focus-within { scrollbar-width: auto; scrollbar-color: auto; }
+  .chat-scroll::-webkit-scrollbar-thumb { background-color: ButtonText; }
+}
+
+@layer components {
+ .chat-unread-badge { @apply inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-none text-white shadow-sm shadow-brand-500/20; }
+ .chat-person-unread { @apply border-brand-100 bg-brand-50/40 dark:border-brand-900/50 dark:bg-brand-950/20; }
+}

@@ -40,7 +40,7 @@ func (f *fakeStore) ResetPassword(_ context.Context, _ uint64, _ uint64, h strin
 func TestCreateNormalizesAndHashesPassword(t *testing.T) {
 	f := &fakeStore{}
 	s := NewService(f)
-	u, err := s.Create(context.Background(), CreateRequest{EmployeeCode: " emp01 ", Name: " Test User ", Email: " TEST@EXAMPLE.COM ", Password: "Correct-Horse-42", Role: "staff"}, 1)
+	u, err := s.Create(context.Background(), CreateRequest{EmployeeCode: " emp01 ", Name: " Test User ", Email: " TEST@EXAMPLE.COM ", Password: "Abc123", Role: "staff"}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +63,13 @@ func TestCanActivateSelf(t *testing.T) {
 }
 func TestResetRejectsWeakPassword(t *testing.T) {
 	err := NewService(&fakeStore{}).ResetPassword(context.Background(), 2, 1, "short")
+	if !errors.Is(err, ErrInvalid) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestResetRejectsNonAlphanumericPassword(t *testing.T) {
+	err := NewService(&fakeStore{}).ResetPassword(context.Background(), 2, 1, "Abc123!")
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("got %v", err)
 	}

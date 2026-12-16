@@ -21,3 +21,19 @@ func TestRejectWeakPassword(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestUserPasswordPolicy(t *testing.T) {
+	cases := []struct {
+		password string
+		valid    bool
+	}{
+		{"Abc123", true}, {"abcdef", true}, {"123456", true},
+		{"abc12", false}, {"", false}, {"Abc123!", false},
+		{"Abc 123", false}, {"Abc123\n", false}, {"Abc123\u00e9", false},
+	}
+	for _, tc := range cases {
+		if got := ValidUserPassword(tc.password); got != tc.valid {
+			t.Errorf("ValidUserPassword(%q) = %v, want %v", tc.password, got, tc.valid)
+		}
+	}
+}

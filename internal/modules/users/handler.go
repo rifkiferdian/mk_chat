@@ -174,7 +174,7 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 	}
 	var req ResetPasswordRequest
 	if c.ShouldBindJSON(&req) != nil {
-		httpx.Error(c, 400, "Password minimal 12 karakter")
+		httpx.Error(c, 400, "Password minimal 6 karakter dan hanya boleh berisi huruf dan angka")
 		return
 	}
 	actor, _ := auth.CurrentUser(c)
@@ -182,7 +182,7 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 	defer cancel()
 	err := h.service.ResetPassword(ctx, id, actor.ID, req.Password)
 	if errors.Is(err, ErrInvalid) {
-		httpx.Error(c, 400, "Password minimal 12 karakter")
+		httpx.Error(c, 400, "Password minimal 6 karakter dan hanya boleh berisi huruf dan angka")
 		return
 	}
 	if errors.Is(err, ErrNotFound) {

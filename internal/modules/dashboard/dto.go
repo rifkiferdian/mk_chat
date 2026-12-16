@@ -16,7 +16,7 @@ type MenuGroup struct {
 
 var PlannedMenuGroups = []MenuGroup{
 	{Label: "Komunikasi", Items: []MenuItem{
-		{Label: "Chat", Icon: "fa-comments", Stage: "Tahap 3"},
+		{Label: "Chat", Icon: "fa-comments", Href: "/chat", Enabled: true},
 		{Label: "Grup", Icon: "fa-user-group", Stage: "Tahap 4"},
 		{Label: "Kontak", Icon: "fa-address-book", Stage: "Tahap 3"},
 		{Label: "Bookmark", Icon: "fa-bookmark", Stage: "Tahap 5"},
