@@ -1,3 +1,6 @@
+window.appSettings={name:'',logo_url:'',sound_enabled:true};
+window.applyAppSettings=function(v){window.appSettings=v;document.querySelectorAll('[data-app-name]').forEach(el=>el.textContent=v.name);document.querySelectorAll('[data-app-logo]').forEach(el=>{if(v.logo_url){el.src=v.logo_url;el.hidden=false;el.nextElementSibling.hidden=true}else{el.hidden=true;el.nextElementSibling.hidden=false}});};
+if(document.querySelector('meta[name="chat-user-id"]'))fetch('/api/v1/settings/public',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(r=>{if(r?.data)window.applyAppSettings(r.data)}).catch(()=>{});
 document.addEventListener("alpine:init", () => {
   Alpine.data("shell", () => ({
     dark: localStorage.getItem("theme") === "dark",
@@ -51,7 +54,7 @@ window.chatNotifications = (() => {
   const context=audio;decoding=audioData.then(data=>data?context.decodeAudioData(data.slice(0)):null).then(buffer=>{if(audio===context)audioBuffer=buffer;return buffer;}).catch(()=>null);return decoding;
  }
  async function playPendingSound(){
-  if(!pendingSound||!audio||audio.state!=='running')return;const context=audio;
+  if(!window.appSettings.sound_enabled){pendingSound=false;return;}if(!pendingSound||!audio||audio.state!=='running')return;const context=audio;
   try{const buffer=audioBuffer||await prepareAudio();if(!pendingSound||!buffer||audio!==context||context.state!=='running'||stopped)return;pendingSound=false;const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);source.start();}catch(_){}
  }
  function unlockAudio(userGesture=true){

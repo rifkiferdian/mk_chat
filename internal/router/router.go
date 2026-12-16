@@ -17,6 +17,7 @@ import (
 	"company-chat/internal/modules/departments"
 	"company-chat/internal/modules/profile"
 	"company-chat/internal/modules/rbac"
+	"company-chat/internal/modules/settings"
 	"company-chat/internal/modules/users"
 	"company-chat/internal/platform/httpx"
 	"company-chat/internal/platform/paths"
@@ -79,6 +80,11 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 		httpx.Success(c, 200, "OK", gin.H{"outlets_manage": allowed}, nil)
 	})
 	csrfGuard := middleware.RequireCSRF(csrfManager)
+	settingsHandler := settings.New(db, cfg.App.Name)
+	r.GET("/api/v1/settings/public", requireAuth, settingsHandler.Get)
+	r.GET("/admin/settings", requireWebAuth, permission("settings.manage"), settingsHandler.Page)
+	r.GET("/api/v1/settings", requireAuth, permission("settings.manage"), settingsHandler.Get)
+	r.PUT("/api/v1/settings", requireAuth, permission("settings.manage"), csrfGuard, settingsHandler.Save)
 	departmentHandler := departments.NewHandler(departments.NewService(departments.NewRepository(db)), cfg)
 	departments.RegisterWeb(r, departmentHandler, requireWebAuth, permission("departments.view"))
 	departments.RegisterAPI(r.Group("/api/v1"), departmentHandler, requireAuth, csrfGuard, permission("departments.view"), permission("departments.manage"))

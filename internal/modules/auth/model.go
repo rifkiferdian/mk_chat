@@ -8,6 +8,7 @@ type User struct {
 	CanViewDepartments   bool       `json:"-"`
 	CanViewRoles         bool       `json:"-"`
 	CanViewAnnouncements bool       `json:"-"`
+	CanManageSettings    bool       `json:"-"`
 	ID                   uint64     `json:"id"`
 	DepartmentID         *uint64    `json:"department_id,omitempty"`
 	EmployeeCode         string     `json:"employee_code"`
