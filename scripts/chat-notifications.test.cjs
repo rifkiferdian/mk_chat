@@ -70,3 +70,5 @@ test('unread totals are restored from server even in a new tab',async()=>{
 test('reading an old loaded page does not clear newer unread messages',async()=>{
  const p=setup();await flush();p.manager.receive({id:20,sender_id:2,conversation_id:9});p.manager.setActive(9);p.manager.setReadThrough(9,10);assert.equal(p.manager.getUnreadCounts()[9],1);
 });
+
+test('hidden conversation timeline does not mark loaded messages read until it is visible',async()=>{const p=setup();await flush();p.manager.setActive(9);p.manager.setReading(false);p.manager.receive({id:7,sender_id:2,conversation_id:9});p.manager.setReadThrough(9,7);assert.equal(p.manager.getUnreadCounts()[9],1);p.manager.setReading(true);assert.equal(p.manager.getUnreadCounts()[9],undefined);});

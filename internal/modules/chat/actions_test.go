@@ -25,6 +25,15 @@ func (*actionConn) Begin() (driver.Tx, error)              { return editTx{}, ni
 func init()                                                { sql.Register("chat-actions-test", actionDriver{}) }
 func (c *actionConn) QueryContext(_ context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
 	switch {
+	case strings.Contains(q, "SELECT peer.user_id,COALESCE(peer.last_read_message_id,0)"):
+		if !strings.Contains(q, "own.user_id=? AND own.left_at IS NULL") || !strings.Contains(q, "peer.user_id<>? AND peer.left_at IS NULL") || !strings.Contains(q, "c.type='DIRECT'") || args[0].Value != int64(1) || args[1].Value != int64(1) || args[2].Value != int64(9) {
+			return nil, errors.New("read receipt must be scoped to a direct chat participant")
+		}
+		values := [][]driver.Value{{int64(2), int64(7)}}
+		if c.mode == "outsider" || c.mode == "group" {
+			values = nil
+		}
+		return &editRows{[]string{"user_id", "last_read_message_id"}, values}, nil
 	case strings.Contains(q, "SELECT own.conversation_id,COUNT(m.id),MAX(m.id)"):
 		if !strings.Contains(q, "m.id>COALESCE(own.last_read_message_id,0)") || !strings.Contains(q, "m.sender_id<>?") || !strings.Contains(q, "WHERE own.user_id=? AND own.left_at IS NULL") || args[0].Value != int64(1) || args[1].Value != int64(1) {
 			return nil, errors.New("unread counts must use requesting member read marker and exclude own messages")

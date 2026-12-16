@@ -26,7 +26,7 @@ func TestChatEndpointsRequireAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, endpoint := range []struct{ method, path string }{
-		{"GET", "/api/v1/chat/unread"}, {"POST", "/api/v1/chat/conversations/1/read"}, {"GET", "/api/v1/chat/notifications"}, {"GET", "/api/v1/chat/people"}, {"GET", "/api/v1/chat/conversations"},
+		{"GET", "/api/v1/chat/conversations/1/receipts"}, {"GET", "/api/v1/chat/unread"}, {"POST", "/api/v1/chat/conversations/1/read"}, {"GET", "/api/v1/chat/notifications"}, {"GET", "/api/v1/chat/people"}, {"GET", "/api/v1/chat/conversations"},
 		{"PATCH", "/api/v1/chat/conversations/1/messages/1"},
 		{"GET", "/api/v1/chat/conversations/1/saved"},
 		{"PUT", "/api/v1/chat/conversations/1/messages/1/flags/star"},

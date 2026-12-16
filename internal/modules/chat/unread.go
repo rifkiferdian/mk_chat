@@ -92,7 +92,11 @@ func (h *Handler) MarkRead(c *gin.Context) {
 	defer cancel()
 	err = h.repo.MarkRead(ctx, cid, user.ID, req.Through)
 	if err == nil {
-		h.hub.publishEvent([]uint64{user.ID}, Message{ID: req.Through, ConversationID: cid}, "conversation.read")
+		audience := []uint64{user.ID}
+		if receipt, e := h.repo.ReadReceipt(ctx, cid, user.ID); e == nil {
+			audience = append(audience, receipt.UserID)
+		}
+		h.hub.publishEvent(audience, Message{ID: req.Through, ConversationID: cid, SenderID: user.ID}, "conversation.read")
 	}
 	h.result(c, gin.H{"last_message_id": req.Through}, err)
 }

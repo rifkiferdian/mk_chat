@@ -11,7 +11,7 @@ document.addEventListener("alpine:init", () => {
 // Notifications survive same-tab navigation and recover missed socket events.
 window.chatNotifications = (() => {
  let started=false,uid=0,baseTitle='',audio=null,audioData=null,audioBuffer=null,decoding=null;
- let socket=null,retryTimer=null,pollTimer=null,stopped=false,retry=0,active=null;
+ let socket=null,retryTimer=null,pollTimer=null,stopped=false,retry=0,active=null,reading=true;
  let cursor=null,syncPromise=null,audioEnabled=false,pendingSound=false;
  let unreadVersion=0,unreadSync=null;
  const unread=new Map(),seen=new Set(),lastIncoming=new Map(),readThrough=new Map(),readPending=new Map(),readJobs=new Map(),readAcknowledged=new Map();
@@ -19,7 +19,7 @@ window.chatNotifications = (() => {
  function persist(){try{window.sessionStorage?.setItem(storageKey(),JSON.stringify({cursor,unread:[...unread],seen:[...seen],lastIncoming:[...lastIncoming],readPending:[...readPending],audioEnabled}));}catch(_){}}
  function restore(){try{const state=JSON.parse(window.sessionStorage?.getItem(storageKey())||'null');if(!state)return;cursor=Number.isSafeInteger(state.cursor)&&state.cursor>=0?state.cursor:null;audioEnabled=state.audioEnabled===true;for(const item of state.unread||[])if(Array.isArray(item)&&Number.isSafeInteger(item[0])&&item[0]>0&&Number.isSafeInteger(item[1])&&item[1]>0)unread.set(item[0],item[1]);for(const [cid,id] of state.lastIncoming||[])if(Number.isSafeInteger(cid)&&Number.isSafeInteger(id))lastIncoming.set(cid,id);for(const [cid,id] of state.readPending||[])if(Number.isSafeInteger(cid)&&Number.isSafeInteger(id))readPending.set(cid,id);for(const id of (state.seen||[]).slice(-1000))if(Number.isSafeInteger(id))seen.add(id);}catch(_){}}
  function updateTitle(){const count=[...unread.values()].reduce((sum,n)=>sum+n,0);document.title=count?'('+count+' pesan baru) '+baseTitle:baseTitle;persist();if(window.dispatchEvent)window.dispatchEvent(new CustomEvent('chat:unread',{detail:Object.fromEntries(unread)}));}
- const viewed=cid=>location.pathname==='/chat'&&active===cid&&!document.hidden&&document.hasFocus();
+ const viewed=cid=>location.pathname==='/chat'&&active===cid&&reading&&!document.hidden&&document.hasFocus();
  function clearViewed(){const through=readThrough.get(active);if(viewed(active)&&through)markRead(active,through);}
  async function flushRead(cid){
   if(readJobs.has(cid)||!readPending.has(cid)||stopped)return;
@@ -102,7 +102,7 @@ window.chatNotifications = (() => {
   window.addEventListener('pageshow',event=>{if(event.persisted){stopped=false;if(location.pathname!=='/chat')connect();sync();pollTimer=setInterval(sync,15000);if(audioEnabled)unlockAudio(false);}});
   if(audioEnabled)unlockAudio(false);if(location.pathname!=='/chat')connect();sync();pollTimer=setInterval(sync,15000);
  }
- return {start,receive,sync,syncUnread,getUnreadCounts(){return Object.fromEntries(unread);},setReadThrough(cid,id){if(!Number.isSafeInteger(id)||id<1)return;readThrough.set(cid,Math.max(readThrough.get(cid)||0,id));clearViewed();},setActive(cid){active=cid;}};
+ return {start,receive,sync,syncUnread,getUnreadCounts(){return Object.fromEntries(unread);},setReadThrough(cid,id){if(!Number.isSafeInteger(id)||id<1)return;readThrough.set(cid,Math.max(readThrough.get(cid)||0,id));clearViewed();},setReading(value){reading=!!value;if(reading)clearViewed();},setActive(cid){active=cid;reading=true;}};
 })();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>window.chatNotifications.start(),{once:true});
 else window.chatNotifications.start();

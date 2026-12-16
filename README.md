@@ -178,3 +178,7 @@ Pesan grup menampilkan nama pengirim dan mendukung balasan, edit 2 menit, salin,
 - Event `conversation.changed` menyelaraskan daftar dan info grup untuk seluruh anggota yang terdampak.
 
 Menggunakan tabel conversations/conversation_members yang sudah ada; tidak membutuhkan migrasi tambahan. Restart server dan jalankan build aset setelah memperbarui kode.
+
+### Status baca chat pribadi
+
+Centang satu abu-abu berarti pesan tersimpan di server. Centang dua biru berarti penerima telah membaca pesan tersebut. `GET /api/v1/chat/conversations/:id/receipts` mengembalikan marker baca lawan bicara dan hanya dapat diakses peserta chat DIRECT. Event `conversation.read` menyertakan `sender_id` pembaca serta batas ID pesan; untuk chat pribadi event dikirim ke kedua peserta, sedangkan grup tetap menyelaraskan badge milik pembaca saja. Marker bersifat monoton dan dipulihkan saat membuka riwayat/reconnect. Panel pesan tersimpan yang menyembunyikan timeline tidak menandai pesan masuk sebagai dibaca. Tidak memerlukan migrasi tambahan.

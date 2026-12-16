@@ -94,6 +94,7 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	chatAPI.GET("/notifications", chatHandler.Notifications)
 	chatAPI.GET("/unread", chatHandler.Unread)
 	chatAPI.POST("/conversations/:id/read", csrfGuard, chatHandler.MarkRead)
+	chatAPI.GET("/conversations/:id/receipts", chatHandler.ReadReceipt)
 	chatAPI.GET("/conversations", chatHandler.List)
 	chatAPI.POST("/direct", csrfGuard, chatHandler.Direct)
 	chatAPI.POST("/groups", csrfGuard, permission("groups.create"), chatHandler.CreateGroup)
