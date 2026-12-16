@@ -89,8 +89,10 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	}
 	chatHandler := chat.NewHandler(chat.NewRepository(db), chatHub, authService, cfg)
 	r.GET("/chat", requireWebAuth, chatHandler.Page)
+	r.GET("/bookmarks", requireWebAuth, chatHandler.BookmarksPage)
 	chatAPI := r.Group("/api/v1/chat", requireAuth)
 	chatAPI.GET("/people", chatHandler.People)
+	chatAPI.GET("/bookmarks", chatHandler.Bookmarks)
 	chatAPI.GET("/notifications", chatHandler.Notifications)
 	chatAPI.GET("/unread", chatHandler.Unread)
 	chatAPI.POST("/conversations/:id/read", csrfGuard, chatHandler.MarkRead)

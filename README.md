@@ -182,3 +182,9 @@ Menggunakan tabel conversations/conversation_members yang sudah ada; tidak membu
 ### Status baca chat pribadi
 
 Centang satu abu-abu berarti pesan tersimpan di server. Centang dua biru berarti penerima telah membaca pesan tersebut. `GET /api/v1/chat/conversations/:id/receipts` mengembalikan marker baca lawan bicara dan hanya dapat diakses peserta chat DIRECT. Event `conversation.read` menyertakan `sender_id` pembaca serta batas ID pesan; untuk chat pribadi event dikirim ke kedua peserta, sedangkan grup tetap menyelaraskan badge milik pembaca saja. Marker bersifat monoton dan dipulihkan saat membuka riwayat/reconnect. Panel pesan tersimpan yang menyembunyikan timeline tidak menandai pesan masuk sebagai dibaca. Tidak memerlukan migrasi tambahan.
+
+### Bookmark lintas percakapan
+
+Halaman `/bookmarks` menampilkan pesan berbintang pribadi dari seluruh chat DIRECT dan GROUP yang masih dapat diakses pengguna. Menu Bookmark tersedia di sidebar dan menu Simpan pada navigasi ponsel. Pencarian mencakup isi, pengirim, dan nama percakapan; filter tersedia untuk Semua, Pribadi, dan Grup. Pesan dapat disalin, dihapus bintangnya, atau dibuka percakapan asalnya melalui `/chat?conversation=ID`. Menghapus bintang tidak menghapus pesan asli.
+
+`GET /api/v1/chat/bookmarks?q=...&kind=GROUP&cursor=...` mengembalikan 50 bookmark per halaman, diurutkan dari waktu penyimpanan terbaru. Cursor menyimpan pasangan waktu penyimpanan dan ID pesan untuk pagination stabil. Hasil dibatasi pada bookmark pengguna terautentikasi, pesan yang belum dihapus, dan keanggotaan yang masih aktif. Data diperbarui saat menerima perubahan bintang/pesan/keanggotaan, saat koneksi tersambung kembali, atau halaman difokuskan. Memakai tabel `message_bookmarks` yang sudah ada tanpa migrasi tambahan.

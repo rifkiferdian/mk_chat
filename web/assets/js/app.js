@@ -86,8 +86,8 @@ window.chatNotifications = (() => {
  function connect(){
   if(stopped||socket)return;
   const connection=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/v1/chat/ws');socket=connection;
-  connection.onopen=()=>{retry=0;sync();};
-  connection.onmessage=event=>{try{const data=JSON.parse(event.data);if(data.type==='message.created')receive(data.message);else if(data.type==='conversation.read'||data.type==='conversation.changed')syncUnread();}catch(_){}};
+  connection.onopen=()=>{retry=0;sync();if(window.dispatchEvent)window.dispatchEvent(new CustomEvent('chat:bookmarks',{detail:{type:'connected'}}));};
+  connection.onmessage=event=>{try{const data=JSON.parse(event.data);if(['message.flags','message.updated','conversation.changed'].includes(data.type)&&window.dispatchEvent)window.dispatchEvent(new CustomEvent('chat:bookmarks',{detail:data}));if(data.type==='message.created')receive(data.message);else if(data.type==='conversation.read'||data.type==='conversation.changed')syncUnread();}catch(_){}};
   connection.onerror=()=>connection.close();
   connection.onclose=()=>{if(socket!==connection)return;socket=null;if(!stopped)retryTimer=setTimeout(connect,Math.min(30000,1000*2**retry++)+Math.random()*500);};
  }

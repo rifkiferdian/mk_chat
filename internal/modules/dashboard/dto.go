@@ -18,7 +18,7 @@ var PlannedMenuGroups = []MenuGroup{
 	{Label: "Komunikasi", Items: []MenuItem{
 		{Label: "Chat", Icon: "fa-comments", Href: "/chat", Enabled: true},
 		{Label: "Kontak", Icon: "fa-address-book", Stage: "Tahap 3"},
-		{Label: "Bookmark", Icon: "fa-bookmark", Stage: "Tahap 5"},
+		{Label: "Bookmark", Icon: "fa-bookmark", Href: "/bookmarks", Enabled: true},
 	}},
 	{Label: "Administrasi", Items: []MenuItem{
 		{Label: "Staff", Icon: "fa-users", Stage: "Tersedia", Href: "/admin/staff", Permission: "users.view"},

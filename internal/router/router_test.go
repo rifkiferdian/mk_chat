@@ -26,7 +26,7 @@ func TestChatEndpointsRequireAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, endpoint := range []struct{ method, path string }{
-		{"GET", "/api/v1/chat/conversations/1/receipts"}, {"GET", "/api/v1/chat/unread"}, {"POST", "/api/v1/chat/conversations/1/read"}, {"GET", "/api/v1/chat/notifications"}, {"GET", "/api/v1/chat/people"}, {"GET", "/api/v1/chat/conversations"},
+		{"GET", "/api/v1/chat/bookmarks"}, {"GET", "/api/v1/chat/conversations/1/receipts"}, {"GET", "/api/v1/chat/unread"}, {"POST", "/api/v1/chat/conversations/1/read"}, {"GET", "/api/v1/chat/notifications"}, {"GET", "/api/v1/chat/people"}, {"GET", "/api/v1/chat/conversations"},
 		{"PATCH", "/api/v1/chat/conversations/1/messages/1"},
 		{"GET", "/api/v1/chat/conversations/1/saved"},
 		{"PUT", "/api/v1/chat/conversations/1/messages/1/flags/star"},
@@ -124,5 +124,20 @@ func TestChatRegistersBeforeAlpineStarts(t *testing.T) {
 	alpineScript := strings.Index(html, "src=\"/static/vendor/alpine.min.js\"")
 	if chatScript < 0 || alpineScript < 0 || chatScript > alpineScript {
 		t.Fatal("chat component must register before deferred Alpine script starts")
+	}
+}
+
+func TestBookmarksPageRequiresAuthentication(t *testing.T) {
+	db, _ := sql.Open("router-test", "")
+	defer db.Close()
+	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}}
+	r, err := New(cfg, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("GET", "/bookmarks", nil))
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("status %d", w.Code)
 	}
 }
