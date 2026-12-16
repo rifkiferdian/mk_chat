@@ -15,6 +15,16 @@
  }));
  Alpine.data('outletsPage',()=>({
   items:[],people:[],deleting:0,statusFilter:'',loading:true,error:'',query:'',modal:false,editing:0,saving:false,formError:'',form:{name:'',address:'',is_active:true},selected:null,members:[],memberLoading:false,memberError:'',memberVersion:0,memberBusy:false,memberForm:{user_id:'',is_hrd:false},peopleQuery:'',
+  memberQuery:'',memberRole:'',memberPage:1,pickerOpen:false,pickerIndex:-1,
+  get pickerCandidates(){return this.candidates.slice(0,30);},
+  clearEmployee(){this.memberForm={user_id:'',is_hrd:false};this.peopleQuery='';this.pickerOpen=false;this.pickerIndex=-1;},
+  pickEmployee(person){this.memberForm.user_id=String(person.id);this.peopleQuery=person.name;this.selectMember();this.pickerOpen=false;this.pickerIndex=-1;},
+  editMember(member){this.memberForm={user_id:String(member.id),is_hrd:member.is_hrd};this.peopleQuery=member.name;this.pickerOpen=false;this.$nextTick(()=>{this.$refs.employeePicker?.scrollIntoView({behavior:'smooth',block:'center'});});},
+  get filteredMembers(){const q=this.memberQuery.trim().toLowerCase();return this.members.filter(m=>(!q||(m.name+' '+m.employee_code).toLowerCase().includes(q))&&(!this.memberRole||(this.memberRole==='hrd'?m.is_hrd:!m.is_hrd)));},
+  get memberPages(){return Math.max(1,Math.ceil(this.filteredMembers.length/20));},
+  get currentMemberPage(){return Math.min(Math.max(1,this.memberPage),this.memberPages);},
+  get pagedMembers(){return this.filteredMembers.slice((this.currentMemberPage-1)*20,this.currentMemberPage*20);},
+  async startMembers(id){await this.start();if(this.error)return;const outlet=this.items.find(item=>item.id===id);if(!outlet){this.error='Outlet tidak ditemukan atau tidak dapat diakses.';return;}await this.openMembers(outlet);},
   get visibleOutlets(){const q=this.query.trim().toLowerCase();return this.items.filter(item=>(this.statusFilter===''||item.is_active===(this.statusFilter==='active'))&&(!q||(item.name+' '+item.address).toLowerCase().includes(q)));},
   get candidates(){const q=this.peopleQuery.trim().toLowerCase();return this.people.filter(person=>!q||(person.name+' '+person.employee_code).toLowerCase().includes(q));},
   async start(){this.loading=true;this.error='';try{const [outlets,people]=await Promise.all([request('/api/v1/outlets'),request('/api/v1/outlets/people'),request('/api/v1/auth/csrf')]);this.items=outlets.data;this.people=people.data;}catch(e){this.error=e.message;}finally{this.loading=false;}},
@@ -25,7 +35,7 @@
   async openMembers(outlet){this.selected=outlet;this.members=[];this.memberError='';this.memberForm={user_id:'',is_hrd:false};this.peopleQuery='';await this.loadMembers();},
   async loadMembers(){if(!this.selected)return;const id=this.selected.id,version=++this.memberVersion;this.memberLoading=true;try{const response=await request('/api/v1/outlets/'+id+'/members');if(this.selected?.id===id&&version===this.memberVersion)this.members=response.data;}catch(e){if(this.selected?.id===id)this.memberError=e.message;}finally{if(version===this.memberVersion)this.memberLoading=false;}},
   selectMember(){const existing=this.members.find(member=>member.id===Number(this.memberForm.user_id));this.memberForm.is_hrd=existing?.is_hrd||false;},
-  async assign(){if(this.memberBusy||!this.memberForm.user_id)return;this.memberBusy=true;this.memberError='';try{await request('/api/v1/outlets/'+this.selected.id+'/members',{method:'PUT',body:JSON.stringify({user_id:Number(this.memberForm.user_id),is_hrd:this.memberForm.is_hrd})});this.memberForm={user_id:'',is_hrd:false};await this.loadMembers();const response=await request('/api/v1/outlets');this.items=response.data;this.selected=this.items.find(item=>item.id===this.selected.id);toast('success','Penugasan outlet disimpan');}catch(e){this.memberError=e.message;}finally{this.memberBusy=false;}},
+  async assign(){if(this.memberBusy||!this.memberForm.user_id)return;this.memberBusy=true;this.memberError='';try{await request('/api/v1/outlets/'+this.selected.id+'/members',{method:'PUT',body:JSON.stringify({user_id:Number(this.memberForm.user_id),is_hrd:this.memberForm.is_hrd})});this.clearEmployee();await this.loadMembers();const response=await request('/api/v1/outlets');this.items=response.data;this.selected=this.items.find(item=>item.id===this.selected.id);toast('success','Penugasan outlet disimpan');}catch(e){this.memberError=e.message;}finally{this.memberBusy=false;}},
   async remove(member){if(this.memberBusy)return;const result=await Swal.fire({title:'Hapus penugasan outlet?',text:member.name+' tidak lagi menerima pengumuman outlet ini.',icon:'question',showCancelButton:true,confirmButtonText:'Hapus penugasan',cancelButtonText:'Batal',confirmButtonColor:'#ff7a00'});if(!result.isConfirmed)return;this.memberBusy=true;this.memberError='';try{await request('/api/v1/outlets/'+this.selected.id+'/members/'+member.id,{method:'DELETE'});await this.loadMembers();const response=await request('/api/v1/outlets');this.items=response.data;this.selected=this.items.find(item=>item.id===this.selected.id);}catch(e){this.memberError=e.message;}finally{this.memberBusy=false;}}
  }));
 });

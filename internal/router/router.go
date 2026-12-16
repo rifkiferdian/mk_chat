@@ -100,6 +100,7 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	announcementHandler := announcements.NewHandler(announcements.NewRepository(db), rbacService, cfg)
 	r.GET("/announcements", requireWebAuth, permission("announcements.view"), announcementHandler.Page)
 	r.GET("/admin/outlets", requireWebAuth, permission("outlets.manage"), announcementHandler.OutletsPage)
+	r.GET("/admin/outlets/:id/members", requireWebAuth, permission("outlets.manage"), announcementHandler.OutletMembersPage)
 	announcementAPI := r.Group("/api/v1/announcements", requireAuth, permission("announcements.view"))
 	announcementAPI.GET("/meta", announcementHandler.Meta)
 	announcementAPI.GET("", announcementHandler.List)

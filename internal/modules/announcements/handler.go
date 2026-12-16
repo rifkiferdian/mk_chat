@@ -31,6 +31,15 @@ func (h *Handler) OutletsPage(c *gin.Context) {
 	u, _ := auth.CurrentUser(c)
 	c.HTML(200, "outlets", gin.H{"Title": "Outlet", "AppName": h.appName, "User": u, "Active": "outlets"})
 }
+func (h *Handler) OutletMembersPage(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		httpx.Error(c, 400, "ID outlet tidak valid")
+		return
+	}
+	u, _ := auth.CurrentUser(c)
+	c.HTML(200, "outlet_members", gin.H{"Title": "Anggota outlet", "AppName": h.appName, "User": u, "Active": "outlets", "OutletID": id})
+}
 func (h *Handler) policy(ctx context.Context, uid uint64) (Policy, error) {
 	p := Policy{UserID: uid}
 	for _, check := range []struct {
