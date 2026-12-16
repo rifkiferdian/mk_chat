@@ -125,6 +125,7 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	r.GET("/bookmarks", requireWebAuth, chatHandler.BookmarksPage)
 	chatAPI := r.Group("/api/v1/chat", requireAuth)
 	chatAPI.GET("/people", chatHandler.People)
+	chatAPI.GET("/presence", chatHandler.Presence)
 	chatAPI.GET("/bookmarks", chatHandler.Bookmarks)
 	chatAPI.GET("/notifications", chatHandler.Notifications)
 	chatAPI.GET("/unread", chatHandler.Unread)

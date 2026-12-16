@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -63,6 +64,40 @@ func (h *Hub) publishEvent(ids []uint64, m Message, event string) {
 			}
 		}
 	}
+}
+func (h *Hub) online(ids []uint64) []uint64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	result := make([]uint64, 0, len(ids))
+	for _, id := range ids {
+		if len(h.clients[id]) > 0 {
+			result = append(result, id)
+		}
+	}
+	return result
+}
+func (h *Handler) Presence(c *gin.Context) {
+	u, _ := auth.CurrentUser(c)
+	raw := strings.Split(c.Query("ids"), ",")
+	if len(raw) > 200 {
+		httpx.Error(c, 400, "Terlalu banyak pengguna")
+		return
+	}
+	ids := make([]uint64, 0, len(raw))
+	for _, item := range raw {
+		if item == "" {
+			continue
+		}
+		id, err := strconv.ParseUint(item, 10, 64)
+		if err != nil || id == 0 {
+			httpx.Error(c, 400, "ID pengguna tidak valid")
+			return
+		}
+		if id != u.ID {
+			ids = append(ids, id)
+		}
+	}
+	httpx.Success(c, 200, "OK", gin.H{"online_user_ids": h.hub.online(ids)}, nil)
 }
 func (h *Hub) Close() {
 	h.mu.Lock()
