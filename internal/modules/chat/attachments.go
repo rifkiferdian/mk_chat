@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -8,11 +9,16 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"mime"
 	"net/http"
 	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"company-chat/internal/modules/auth"
 	"company-chat/internal/platform/httpx"
@@ -45,11 +51,11 @@ func attachmentMIME(data []byte, name string) string {
 	ext := strings.ToLower(filepath.Ext(name))
 	switch ext {
 	case ".jpg", ".jpeg":
-		if detected == "image/jpeg" {
+		if detected == "image/jpeg" && validImageDimensions(data) {
 			return "image/jpeg"
 		}
 	case ".png":
-		if detected == "image/png" {
+		if detected == "image/png" && validImageDimensions(data) {
 			return "image/png"
 		}
 	case ".webp":
@@ -65,15 +71,57 @@ func attachmentMIME(data []byte, name string) string {
 			return "text/plain; charset=utf-8"
 		}
 	case ".docx":
-		if detected == "application/zip" {
+		if detected == "application/zip" && validOfficeArchive(data, "word/document.xml") {
 			return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 		}
 	case ".xlsx":
-		if detected == "application/zip" {
+		if detected == "application/zip" && validOfficeArchive(data, "xl/workbook.xml") {
 			return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 		}
 	}
 	return ""
+}
+
+func validImageDimensions(data []byte) bool {
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	return err == nil && config.Width > 0 && config.Height > 0 && int64(config.Width)*int64(config.Height) <= 40_000_000
+}
+
+func validOfficeArchive(data []byte, mainFile string) bool {
+	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil || len(archive.File) > 10_000 {
+		return false
+	}
+	var contentTypes, document bool
+	var uncompressed uint64
+	for _, file := range archive.File {
+		if strings.Contains(file.Name, "\\") || strings.HasPrefix(file.Name, "/") || strings.Contains(file.Name, "../") || strings.HasSuffix(strings.ToLower(file.Name), "vbaproject.bin") {
+			return false
+		}
+		uncompressed += file.UncompressedSize64
+		if uncompressed > 100*1024*1024 {
+			return false
+		}
+		if file.Name == "[Content_Types].xml" {
+			contentTypes = true
+		}
+		if file.Name == mainFile {
+			document = true
+		}
+	}
+	return contentTypes && document
+}
+
+func validAttachmentName(name string) bool {
+	if name == "" || name == "." || name == "/" || len(name) > 255 || !utf8.ValidString(name) {
+		return false
+	}
+	for _, char := range name {
+		if unicode.IsControl(char) {
+			return false
+		}
+	}
+	return true
 }
 
 func (h *Handler) UploadAttachment(c *gin.Context) {
@@ -95,8 +143,13 @@ func (h *Handler) UploadAttachment(c *gin.Context) {
 		return
 	}
 	name := filepath.Base(strings.ReplaceAll(file.Filename, "\\", "/"))
-	if name == "." || name == "/" || len(name) > 255 {
+	if !validAttachmentName(name) {
 		h.result(c, nil, ErrInvalid)
+		return
+	}
+	ids, err := h.repo.Members(c.Request.Context(), cid, u.ID)
+	if err != nil {
+		h.result(c, nil, err)
 		return
 	}
 	source, err := file.Open()
@@ -117,11 +170,6 @@ func (h *Handler) UploadAttachment(c *gin.Context) {
 	kind := attachmentMIME(plain, name)
 	if kind == "" {
 		httpx.Error(c, 400, "Jenis file tidak didukung. Gunakan JPG, PNG, WebP, PDF, TXT, DOCX, atau XLSX")
-		return
-	}
-	ids, err := h.repo.Members(c.Request.Context(), cid, u.ID)
-	if err != nil {
-		h.result(c, nil, err)
 		return
 	}
 	sealed, err := h.repo.cipher.EncryptBytes(cid, plain)
