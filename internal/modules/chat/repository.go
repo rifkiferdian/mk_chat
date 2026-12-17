@@ -45,14 +45,30 @@ type Message struct {
 
 const messageColumns = "id,conversation_id,sender_id,client_message_id,body,created_at,edited_at,reply_to_message_id,is_forwarded,COALESCE((SELECT parent.body FROM messages parent WHERE parent.id=messages.reply_to_message_id AND parent.conversation_id=messages.conversation_id AND parent.deleted_at IS NULL),''),COALESCE((SELECT sender.name FROM users sender WHERE sender.id=messages.sender_id),'Pengguna')"
 
+func (r *Repository) decryptMessage(m *Message) error {
+	var err error
+	m.Body, err = r.cipher.Decrypt(m.ConversationID, m.Body)
+	if err != nil {
+		return err
+	}
+	m.ReplyBody, err = r.cipher.Decrypt(m.ConversationID, m.ReplyBody)
+	return err
+}
+
 type SendOptions struct {
 	ReplyID   *uint64
 	Forwarded bool
 }
 
-type Repository struct{ db *sql.DB }
+type Repository struct {
+	db     *sql.DB
+	cipher *MessageCipher
+}
 
-func NewRepository(db *sql.DB) *Repository { return &Repository{db} }
+func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
+func NewEncryptedRepository(db *sql.DB, cipher *MessageCipher) *Repository {
+	return &Repository{db: db, cipher: cipher}
+}
 
 func (r *Repository) People(ctx context.Context, uid uint64, q string) ([]Person, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT u.id,u.name,u.employee_code,COALESCE(d.name,''),COALESCE(u.job_title,'') FROM users u LEFT JOIN departments d ON d.id=u.department_id WHERE u.is_active=1 AND u.id<>? AND (u.name LIKE ? OR u.employee_code LIKE ?) ORDER BY u.name,u.id`, uid, "%"+q+"%", "%"+q+"%")
@@ -87,6 +103,9 @@ func (r *Repository) List(ctx context.Context, uid uint64) ([]Conversation, erro
 	for rows.Next() {
 		var c Conversation
 		if err = rows.Scan(&c.ID, &c.Type, &c.Name, &c.Description, &c.MyRole, &c.MemberCount, &c.Peer.ID, &c.Peer.Name, &c.Peer.EmployeeCode, &c.Peer.DepartmentName, &c.Peer.JobTitle, &c.Preview); err != nil {
+			return nil, err
+		}
+		if c.Preview, err = r.cipher.Decrypt(c.ID, c.Preview); err != nil {
 			return nil, err
 		}
 		if c.Type == "GROUP" {
@@ -188,6 +207,9 @@ func (r *Repository) History(ctx context.Context, cid, uid, before uint64) ([]Me
 		if err = rows.Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody, &m.SenderName); err != nil {
 			return nil, err
 		}
+		if err = r.decryptMessage(&m); err != nil {
+			return nil, err
+		}
 		out = append(out, m)
 	}
 	return out, rows.Err()
@@ -226,13 +248,20 @@ func (r *Repository) Send(ctx context.Context, cid, uid uint64, client, body str
 			return Message{}, nil, err
 		}
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO messages(conversation_id,sender_id,client_message_id,body,reply_to_message_id,is_forwarded) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)`, cid, uid, client, body, option.ReplyID, option.Forwarded)
+	encrypted, encryptErr := r.cipher.Encrypt(cid, body)
+	if encryptErr != nil {
+		return Message{}, nil, encryptErr
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO messages(conversation_id,sender_id,client_message_id,body,reply_to_message_id,is_forwarded) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)`, cid, uid, client, encrypted, option.ReplyID, option.Forwarded)
 	if err != nil {
 		return Message{}, nil, err
 	}
 	var m Message
 	err = tx.QueryRowContext(ctx, `SELECT `+messageColumns+` FROM messages WHERE sender_id=? AND client_message_id=?`, uid, client).Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody, &m.SenderName)
 	if err != nil {
+		return Message{}, nil, err
+	}
+	if err = r.decryptMessage(&m); err != nil {
 		return Message{}, nil, err
 	}
 	if m.ConversationID != cid || m.Body != body || !sameReply(m.ReplyID, option.ReplyID) || m.Forwarded != option.Forwarded {
@@ -276,7 +305,14 @@ func (r *Repository) Edit(ctx context.Context, cid, mid, uid uint64, body string
 	if err != nil {
 		return Message{}, nil, err
 	}
-	result, err := tx.ExecContext(ctx, "UPDATE messages SET body=?,edited_at=NOW(3) WHERE id=? AND created_at<=NOW(3) AND created_at>DATE_SUB(NOW(3),INTERVAL 2 MINUTE)", body, mid)
+	if err = r.decryptMessage(&m); err != nil {
+		return Message{}, nil, err
+	}
+	encrypted, encryptErr := r.cipher.Encrypt(cid, body)
+	if encryptErr != nil {
+		return Message{}, nil, encryptErr
+	}
+	result, err := tx.ExecContext(ctx, "UPDATE messages SET body=?,edited_at=NOW(3) WHERE id=? AND created_at<=NOW(3) AND created_at>DATE_SUB(NOW(3),INTERVAL 2 MINUTE)", encrypted, mid)
 	if err != nil {
 		return Message{}, nil, err
 	}
@@ -288,6 +324,9 @@ func (r *Repository) Edit(ctx context.Context, cid, mid, uid uint64, body string
 		return Message{}, nil, ErrEditExpired
 	}
 	if err = tx.QueryRowContext(ctx, "SELECT body,edited_at FROM messages WHERE id=?", mid).Scan(&m.Body, &m.EditedAt); err != nil {
+		return Message{}, nil, err
+	}
+	if err = r.decryptMessage(&m); err != nil {
 		return Message{}, nil, err
 	}
 	if err = tx.Commit(); err != nil {

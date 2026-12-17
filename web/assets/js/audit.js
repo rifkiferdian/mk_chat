@@ -1,0 +1,12 @@
+document.addEventListener('alpine:init',()=>Alpine.data('auditPage',()=>({
+ items:[],query:'',kind:'',from:'',to:'',loading:false,error:'',more:false,page:1,cursors:[0],version:0,detail:null,
+ start(){this.load()},
+ date(value){return new Date(value).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})},
+ label(value){const labels={'users.create':'Staff dibuat','users.update':'Staff diubah','users.status':'Status staff diubah','users.reset_password':'Password staff direset','users.outlets':'Outlet staff diubah','roles.create':'Role dibuat','roles.update':'Role diubah','permissions.create':'Izin dibuat','users.permissions':'Izin pengguna diubah','departments.create':'Departemen dibuat','departments.update':'Departemen diubah','departments.delete':'Departemen dihapus','outlets.save':'Outlet disimpan','outlets.membership':'Anggota outlet diubah','outlets.delete':'Outlet dihapus','announcements.create':'Pengumuman dibuat','announcements.update':'Pengumuman diubah','profile.update':'Profil diubah','profile.change_password':'Password diubah','profile.avatar':'Foto profil diubah','profile.revoke_session':'Perangkat dikeluarkan','auth.login':'Login berhasil','auth.login_failed':'Login gagal','auth.logout':'Logout','settings.update':'Pengaturan diubah','groups.create':'Grup dibuat','groups.update':'Grup diubah','groups.add':'Anggota grup ditambahkan','groups.remove':'Anggota grup dihapus','groups.leave':'Anggota keluar grup'};return labels[value]||value.replaceAll('_',' ').replaceAll('.',' - ')},
+ category(value){return value.split('.')[0]},
+ reset(){this.page=1;this.cursors=[0];this.load()},
+ async load(){const version=++this.version;this.loading=true;this.error='';const params=new URLSearchParams({q:this.query.trim(),kind:this.kind,from:this.from,to:this.to});const cursor=this.cursors[this.page-1];if(cursor)params.set('before_id',cursor);try{const r=await api('/api/v1/audit?'+params);if(version!==this.version)return;this.items=r.data.items;this.more=r.data.has_more;if(this.more)this.cursors[this.page]=r.data.next_cursor;this.$nextTick(()=>this.$refs.listTop?.scrollIntoView({block:'start',behavior:'smooth'}))}catch(e){if(version===this.version)this.error=e.message}finally{if(version===this.version)this.loading=false}},
+ next(){if(this.loading||!this.more)return;this.page++;this.load()},
+ previous(){if(this.loading||this.page<=1)return;this.page--;this.load()},
+ clear(){this.query='';this.kind='';this.from='';this.to='';this.reset()}
+})));

@@ -11,6 +11,7 @@ import (
 	"company-chat/internal/config"
 	"company-chat/internal/middleware"
 	"company-chat/internal/modules/announcements"
+	"company-chat/internal/modules/audit"
 	"company-chat/internal/modules/auth"
 	"company-chat/internal/modules/chat"
 	"company-chat/internal/modules/dashboard"
@@ -80,6 +81,9 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 		httpx.Success(c, 200, "OK", gin.H{"outlets_manage": allowed}, nil)
 	})
 	csrfGuard := middleware.RequireCSRF(csrfManager)
+	auditHandler := audit.New(db, cfg.App.Name)
+	r.GET("/admin/audit", requireWebAuth, permission("audit_logs.view"), auditHandler.Page)
+	r.GET("/api/v1/audit", requireAuth, permission("audit_logs.view"), auditHandler.List)
 	settingsHandler := settings.New(db, cfg.App.Name)
 	r.GET("/api/v1/settings/public", requireAuth, settingsHandler.Get)
 	r.GET("/admin/settings", requireWebAuth, permission("settings.manage"), settingsHandler.Page)
@@ -126,7 +130,11 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	if ctx.Done() != nil {
 		go func() { <-ctx.Done(); chatHub.Close() }()
 	}
-	chatHandler := chat.NewHandler(chat.NewRepository(db), chatHub, authService, cfg)
+	chatCipher, cipherErr := chat.NewMessageCipher(cfg.ChatEncryptionKey)
+	if cipherErr != nil {
+		return nil, cipherErr
+	}
+	chatHandler := chat.NewHandler(chat.NewEncryptedRepository(db, chatCipher), chatHub, authService, cfg)
 	r.GET("/chat", requireWebAuth, chatHandler.Page)
 	r.GET("/bookmarks", requireWebAuth, chatHandler.BookmarksPage)
 	chatAPI := r.Group("/api/v1/chat", requireAuth)

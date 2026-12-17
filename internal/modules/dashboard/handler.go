@@ -50,8 +50,9 @@ func (h *Handler) Index(c *gin.Context) {
 	if !allowed["audit_logs.view"] {
 		vm.RecentAudits = nil
 	}
+	managerView := allowed["users.view"] || allowed["outlets.manage"] || allowed["roles.view"] || allowed["audit_logs.view"] || allowed["settings.manage"]
 	groups := menuForPermissions(vm.Permissions)
-	data := gin.H{"Title": "Dashboard", "AppName": h.cfg.App.Name, "User": user, "CSRFToken": token, "Stats": vm.Stats, "Roles": vm.Roles, "MenuGroups": groups, "RecentUsers": vm.RecentUsers, "RecentDepartments": vm.RecentDepartments, "RecentAudits": vm.RecentAudits, "Active": "dashboard"}
+	data := gin.H{"Title": "Dashboard", "AppName": h.cfg.App.Name, "User": user, "CSRFToken": token, "Stats": vm.Stats, "Personal": vm.Personal, "ManagerView": managerView, "Roles": vm.Roles, "MenuGroups": groups, "RecentUsers": vm.RecentUsers, "RecentDepartments": vm.RecentDepartments, "RecentAudits": vm.RecentAudits, "Active": "dashboard"}
 	if loadErr != nil {
 		data["Error"] = "Ringkasan dashboard belum dapat dimuat. Silakan muat ulang halaman."
 	}

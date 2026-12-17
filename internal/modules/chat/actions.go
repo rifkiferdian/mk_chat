@@ -44,6 +44,9 @@ func (r *Repository) Saved(ctx context.Context, cid, uid uint64) ([]SavedMessage
 		if err = rows.Scan(&m.ID, &m.Body, &m.SenderID, &m.CreatedAt, &m.Starred, &m.Pinned, &m.SenderName); err != nil {
 			return nil, err
 		}
+		if m.Body, err = r.cipher.Decrypt(cid, m.Body); err != nil {
+			return nil, err
+		}
 		out = append(out, m)
 	}
 	return out, rows.Err()
@@ -108,6 +111,9 @@ func (r *Repository) Source(ctx context.Context, cid, mid, uid uint64) (Message,
 	err := r.db.QueryRowContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE id=? AND conversation_id=? AND deleted_at IS NULL", mid, cid).Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.ClientID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.ReplyID, &m.Forwarded, &m.ReplyBody, &m.SenderName)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrForbidden
+	}
+	if err == nil {
+		err = r.decryptMessage(&m)
 	}
 	return m, err
 }

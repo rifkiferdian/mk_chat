@@ -105,7 +105,12 @@ func (r *Repository) Sessions(ctx context.Context, userID, currentID uint64) ([]
 	return out, rows.Err()
 }
 func (r *Repository) RevokeSession(ctx context.Context, userID, sessionID uint64) error {
-	res, err := r.db.ExecContext(ctx, `UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,NOW(3)) WHERE id=? AND user_id=?`, sessionID, userID)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, "UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,NOW(3)) WHERE id=? AND user_id=? AND revoked_at IS NULL", sessionID, userID)
 	if err != nil {
 		return err
 	}
@@ -113,7 +118,10 @@ func (r *Repository) RevokeSession(ctx context.Context, userID, sessionID uint64
 	if rows == 0 {
 		return ErrNotFound
 	}
-	return nil
+	if _, err = tx.ExecContext(ctx, "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES(?,'profile.revoke_session','User',?,JSON_OBJECT('session_id',?))", userID, userID, sessionID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 func (r *Repository) SetAvatar(ctx context.Context, userID uint64, path string) (string, error) {
 	tx, err := r.db.BeginTx(ctx, nil)

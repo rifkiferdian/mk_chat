@@ -62,9 +62,8 @@ func (r *Repository) Bookmarks(ctx context.Context, uid uint64, query, kind, cur
  LEFT JOIN conversation_members peer ON peer.conversation_id=c.id AND peer.user_id<>b.user_id AND peer.left_at IS NULL AND c.type='DIRECT'
  LEFT JOIN users peer_user ON peer_user.id=peer.user_id
  WHERE b.user_id=? AND (c.type='GROUP' OR peer_user.is_active=1)
- AND (?='' OR c.type=?) AND (?='' OR m.body LIKE ? OR sender.name LIKE ? OR (CASE WHEN c.type='GROUP' THEN c.name ELSE peer_user.name END) LIKE ?)`
-	like := "%" + query + "%"
-	args := []any{uid, kind, kind, query, like, like, like}
+ AND (?='' OR c.type=?)`
+	args := []any{uid, kind, kind}
 	if cursor != "" {
 		before, err := decodeBookmarkCursor(cursor)
 		if err != nil {
@@ -73,7 +72,7 @@ func (r *Repository) Bookmarks(ctx context.Context, uid uint64, query, kind, cur
 		sqlQuery += " AND (b.created_at<? OR (b.created_at=? AND b.message_id<?))"
 		args = append(args, before.SavedAt, before.SavedAt, before.ID)
 	}
-	sqlQuery += " ORDER BY b.created_at DESC,b.message_id DESC LIMIT 51"
+	sqlQuery += " ORDER BY b.created_at DESC,b.message_id DESC"
 	rows, err := r.db.QueryContext(ctx, sqlQuery, args...)
 	if err != nil {
 		return page, err
@@ -84,7 +83,16 @@ func (r *Repository) Bookmarks(ctx context.Context, uid uint64, query, kind, cur
 		if err = rows.Scan(&item.ID, &item.ConversationID, &item.ConversationType, &item.ConversationName, &item.SenderID, &item.SenderName, &item.Body, &item.CreatedAt, &item.SavedAt); err != nil {
 			return page, err
 		}
+		if item.Body, err = r.cipher.Decrypt(item.ConversationID, item.Body); err != nil {
+			return page, err
+		}
+		if query != "" && !strings.Contains(strings.ToLower(item.Body+" "+item.SenderName+" "+item.ConversationName), strings.ToLower(query)) {
+			continue
+		}
 		page.Items = append(page.Items, item)
+		if len(page.Items) > 50 {
+			break
+		}
 	}
 	if err = rows.Err(); err != nil {
 		return page, err

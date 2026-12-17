@@ -13,6 +13,7 @@ import (
 
 	"company-chat/internal/config"
 	"company-chat/internal/database"
+	"company-chat/internal/modules/chat"
 	"company-chat/internal/platform/paths"
 	"company-chat/internal/router"
 )
@@ -43,6 +44,17 @@ func run() error {
 	}
 	if err = database.Migrate(db, filepath.Join(root, "migrations")); err != nil {
 		return err
+	}
+	cipher, err := chat.NewMessageCipher(cfg.ChatEncryptionKey)
+	if err != nil {
+		return err
+	}
+	migrated, err := cipher.Migrate(ctx, db)
+	if err != nil {
+		return err
+	}
+	if migrated > 0 {
+		slog.Info("chat_messages_encrypted", "count", migrated)
 	}
 	bootstrapCtx, cancel := context.WithTimeout(ctx, cfg.Database.QueryTimeout)
 	err = database.BootstrapSuperAdmin(bootstrapCtx, db, cfg.Bootstrap)

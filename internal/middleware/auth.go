@@ -56,6 +56,7 @@ func RequireWebAuth(service Authenticator, timeout time.Duration, navigation ...
 			}{
 				{"outlets.manage", func(v bool) { user.CanManageOutlets = v }},
 				{"settings.manage", func(v bool) { user.CanManageSettings = v }},
+				{"audit_logs.view", func(v bool) { user.CanViewAudit = v }},
 				{"users.view", func(v bool) { user.CanViewStaff = v }},
 				{"departments.view", func(v bool) { user.CanViewDepartments = v }},
 				{"roles.view", func(v bool) { user.CanViewRoles = v }},

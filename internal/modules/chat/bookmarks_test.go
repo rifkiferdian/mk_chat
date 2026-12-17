@@ -21,18 +21,18 @@ func (bookmarkConn) Prepare(string) (driver.Stmt, error) { return nil, driver.Er
 func (bookmarkConn) Close() error                        { return nil }
 func (bookmarkConn) Begin() (driver.Tx, error)           { return nil, errors.New("unexpected transaction") }
 func (bookmarkConn) QueryContext(_ context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
-	for _, required := range []string{"WHERE b.user_id=?", "own.user_id=b.user_id AND own.left_at IS NULL", "m.deleted_at IS NULL", "c.type IN ('DIRECT','GROUP')", "ORDER BY b.created_at DESC,b.message_id DESC LIMIT 51"} {
+	for _, required := range []string{"WHERE b.user_id=?", "own.user_id=b.user_id AND own.left_at IS NULL", "m.deleted_at IS NULL", "c.type IN ('DIRECT','GROUP')", "ORDER BY b.created_at DESC,b.message_id DESC"} {
 		if !strings.Contains(q, required) {
 			return nil, errors.New("missing bookmark scope: " + required)
 		}
 	}
-	if args[0].Value != int64(7) || args[1].Value != "GROUP" || args[3].Value != "important" {
+	if args[0].Value != int64(7) || args[1].Value != "GROUP" || len(args) < 3 {
 		return nil, errors.New("incorrect account, kind, or search arguments")
 	}
 	at := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
 	first, last := 100, 50
-	if len(args) > 7 {
-		if !strings.Contains(q, "b.created_at<? OR (b.created_at=? AND b.message_id<?)") || args[9].Value != int64(51) {
+	if len(args) > 3 {
+		if !strings.Contains(q, "b.created_at<? OR (b.created_at=? AND b.message_id<?)") || args[5].Value != int64(51) {
 			return nil, errors.New("invalid stable bookmark cursor")
 		}
 		first, last = 50, 50

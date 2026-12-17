@@ -19,6 +19,7 @@ await Promise.all([
   cp(join(source, "@fontsource", "roboto", "500.css"), join(target, "roboto", "500.css")),
   cp(join(source, "@fontsource", "roboto", "700.css"), join(target, "roboto", "700.css")),
   cp(join(root,"web","assets","js","app.js"), join(root,"web","static","js","app.js")),
+  cp(join(root,"web","assets","js","audit.js"), join(root,"web","static","js","audit.js")),
   cp(join(root,"web","assets","js","settings.js"), join(root,"web","static","js","settings.js")),
   cp(join(root,"web","assets","js","admin.js"), join(root,"web","static","js","admin.js")),
   cp(join(root,"web","assets","js","announcements.js"), join(root,"web","static","js","announcements.js")),

@@ -8,7 +8,13 @@ type Stats struct {
 	ActiveSessions uint64
 }
 
+type PersonalStats struct {
+	Conversations  uint64
+	UnreadMessages uint64
+	Outlets        uint64
+}
 type ViewModel struct {
+	Personal          PersonalStats
 	Stats             Stats
 	Roles             []string
 	Permissions       []string

@@ -87,6 +87,13 @@ func (s *Service) Refresh(ctx context.Context, oldToken string, meta SessionMeta
 	return token, int64(s.ttl.Seconds()), nil
 }
 
+func (s *Service) RecordLoginFailure(ctx context.Context, identity, ip string) {
+	if recorder, ok := s.repo.(interface {
+		RecordLoginFailure(context.Context, string, string) error
+	}); ok {
+		_ = recorder.RecordLoginFailure(ctx, identity, ip)
+	}
+}
 func (s *Service) Logout(ctx context.Context, token string) error {
 	if token == "" {
 		return nil

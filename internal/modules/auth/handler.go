@@ -62,6 +62,7 @@ func (h *Handler) WebLogin(c *gin.Context) {
 			h.webError(c, http.StatusInternalServerError, "Terjadi gangguan. Silakan coba kembali.")
 			return
 		}
+		h.service.RecordLoginFailure(ctx, identityKey, ipKey)
 		h.webError(c, http.StatusUnauthorized, "Email, kode pegawai, atau kata sandi tidak sesuai.")
 		return
 	}
@@ -92,6 +93,7 @@ func (h *Handler) APILogin(c *gin.Context) {
 			jsonError(c, http.StatusInternalServerError, "Terjadi gangguan internal")
 			return
 		}
+		h.service.RecordLoginFailure(ctx, identityKey, ipKey)
 		jsonError(c, http.StatusUnauthorized, "Kredensial tidak valid")
 		return
 	}

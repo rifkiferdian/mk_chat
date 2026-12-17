@@ -132,7 +132,7 @@ func TestGroupCreationNormalizesMembersAndAssignsOwner(t *testing.T) {
 	if err != nil || cid != 9 || len(ids) != 3 || !state.committed {
 		t.Fatalf("invalid group: %d %v %v", cid, ids, err)
 	}
-	if len(state.writes) != 4 || state.values[0][0].Value != "Tim Engineering" || state.values[1][2].Value != "OWNER" || state.values[2][2].Value != "MEMBER" {
+	if len(state.writes) != 5 || state.values[4][1].Value != int64(9) || state.values[0][0].Value != "Tim Engineering" || state.values[1][2].Value != "OWNER" || state.values[2][2].Value != "MEMBER" {
 		t.Fatalf("incorrect group creation writes: %#v", state.values)
 	}
 }

@@ -99,6 +99,9 @@ func (r *Repository) CreateGroup(ctx context.Context, uid uint64, req GroupReque
 			return 0, nil, err
 		}
 	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES(?,'groups.create','Group',?,JSON_OBJECT('name',?,'member_count',?))", uid, cid, req.Name, len(ids)); err != nil {
+		return 0, nil, err
+	}
 	if err = tx.Commit(); err != nil {
 		return 0, nil, err
 	}
@@ -228,6 +231,9 @@ func (r *Repository) ChangeGroup(ctx context.Context, cid, uid uint64, kind stri
 		_, err = tx.ExecContext(ctx, "UPDATE conversation_members SET left_at=NOW(3) WHERE conversation_id=? AND user_id=?", cid, uid)
 	}
 	if err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES(?,?,'Group',?,JSON_OBJECT('target_user_id',?))", uid, "groups."+kind, cid, target); err != nil {
 		return nil, err
 	}
 	if err = tx.Commit(); err != nil {

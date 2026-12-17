@@ -92,6 +92,11 @@ func (h *Handler) Save(c *gin.Context) {
 			return
 		}
 	}
+	u, _ := auth.CurrentUser(c)
+	if _, err = tx.ExecContext(ctx, "INSERT INTO audit_logs(actor_user_id,action,entity_type,metadata,ip_address) VALUES(?,'settings.update','Settings',JSON_OBJECT('name',?,'logo_url',?,'sound_enabled',?),?)", u.ID, v.Name, v.LogoURL, v.SoundEnabled, c.ClientIP()); err != nil {
+		httpx.Error(c, 500, "Gagal menyimpan pengaturan")
+		return
+	}
 	if err = tx.Commit(); err != nil {
 		httpx.Error(c, 500, "Gagal menyimpan pengaturan")
 		return

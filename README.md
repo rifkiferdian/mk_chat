@@ -16,7 +16,7 @@ Company Chat adalah modular monolith Go untuk chat internal satu perusahaan. Fon
    CREATE DATABASE company_chat CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
 
-2. Salin `.env.example` menjadi `.env`, lalu isi koneksi database. Isi seluruh `BOOTSTRAP_ADMIN_*` dengan password minimal 12 karakter hanya untuk startup pertama. Gunakan nilai acak minimal 32 karakter untuk `SESSION_SECRET`.
+2. Salin `.env.example` menjadi `.env`, lalu isi koneksi database. Isi seluruh `BOOTSTRAP_ADMIN_*` dengan password minimal 12 karakter hanya untuk startup pertama. Gunakan nilai acak minimal 32 karakter untuk `SESSION_SECRET`. Isi `CHAT_ENCRYPTION_KEY` dengan kunci acak 32 byte yang di-encode base64, misalnya hasil `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Simpan salinannya di tempat aman; kehilangan kunci membuat pesan terenkripsi tidak bisa dibaca.
 3. Bangun asset dan jalankan server:
 
    ```powershell
@@ -215,3 +215,15 @@ Halaman `/admin/outlets` tersedia dari menu Administrasi > Outlet bagi akun deng
 Halaman Staff menampilkan label outlet di setiap baris. Form tambah/edit menyediakan checkbox beberapa outlet bagi akun dengan `outlets.manage`. Pengaturan penanggung jawab HRD tetap dilakukan pada menu Outlet; edit staff mempertahankan flag HRD pada outlet yang masih dipilih. Outlet nonaktif yang sudah ditugaskan tetap ditampilkan dan dapat dipertahankan atau dilepas, tetapi tidak dapat ditambahkan sebagai penugasan baru.
 
 `POST /api/v1/users` dan `PATCH /api/v1/users/:id` menerima `outlet_ids` opsional. Tidak menyertakan field ini mempertahankan penugasan lama; array kosong melepas seluruh penugasan. Mengirim field tersebut memerlukan `outlets.manage` selain izin tambah/edit staff. Perubahan profil dan penugasan disimpan dalam satu transaksi; outlet tidak valid membatalkan seluruh perubahan. Respons daftar/detail user menyertakan array `outlets` dengan ID, nama, status aktif, dan flag HRD. Tidak membutuhkan migrasi tambahan. Tes UI: `npm run test:staff`; cakupan MariaDB untuk multi-outlet, rollback, HRD, outlet nonaktif, dan field yang dihilangkan tergabung dalam tes integrasi multi-outlet.
+
+## Audit Log
+
+Halaman `/admin/audit` tersedia untuk akun dengan izin `audit_logs.view`. Riwayat dapat dicari berdasarkan pelaku atau tindakan, difilter menurut jenis dan rentang tanggal, serta dibuka detailnya. API `GET /api/v1/audit` memakai paginasi cursor 30 entri. Pencatatan mencakup perubahan akun, izin, departemen, outlet, pengumuman, profil, perangkat, pengaturan, dan pengelolaan grup. Login berhasil/gagal dan logout juga tercatat; password dan isi pesan tidak disimpan di metadata audit.
+
+## Dashboard berdasarkan akses
+
+Akun Staff mendapat dashboard kerja berisi jumlah percakapan sendiri, pesan belum dibaca, outlet aktif penugasan, dan akses cepat ke chat, pengumuman, bookmark, serta profil. Akun dengan izin pengelolaan (misalnya Manager, HRD Pusat, Super Admin, dan Admin IT) mendapat dashboard pengelolaan. Kartu dan daftar staff, departemen, serta audit hanya dirender jika izin terkait tersedia.
+
+## Enkripsi pesan chat
+
+Isi pesan baru dienkripsi dengan AES-256-GCM sebelum disimpan di `messages.body`. Nonce acak dibuat untuk setiap penyimpanan dan ID percakapan dipakai sebagai data autentikasi. Format tersimpan diawali `enc:v1:`. Saat startup, aplikasi memverifikasi ciphertext yang ada dan mengenkripsi pesan lama yang masih berupa teks biasa; startup gagal jika `CHAT_ENCRYPTION_KEY` tidak ada atau berbeda dari kunci yang dipakai sebelumnya. Pertahankan kunci yang sama saat memindahkan database atau memulihkan backup. Pencarian isi bookmark dilakukan aplikasi setelah dekripsi karena ciphertext tidak dapat dicari dengan SQL `LIKE`. Enkripsi database ini bukan enkripsi end-to-end; tetap gunakan HTTPS saat aplikasi diakses melalui jaringan.

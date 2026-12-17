@@ -13,13 +13,14 @@ import (
 )
 
 type Config struct {
-	App       App
-	Database  Database
-	Session   Session
-	Auth      Auth
-	Storage   Storage
-	Bootstrap Bootstrap
-	LogLevel  slog.Level
+	App               App
+	Database          Database
+	Session           Session
+	Auth              Auth
+	Storage           Storage
+	Bootstrap         Bootstrap
+	ChatEncryptionKey string
+	LogLevel          slog.Level
 }
 
 type App struct{ Name, Environment, Address, BaseURL string }
@@ -54,11 +55,12 @@ func Load() (Config, error) {
 			ConnMaxLifetime: time.Duration(getInt("DB_CONN_MAX_LIFETIME_MINUTES", 5)) * time.Minute,
 			QueryTimeout:    time.Duration(getInt("DB_QUERY_TIMEOUT_SECONDS", 5)) * time.Second,
 		},
-		Session:   Session{Secret: os.Getenv("SESSION_SECRET"), TTL: time.Duration(getInt("SESSION_TTL_HOURS", 24)) * time.Hour},
-		Auth:      Auth{LoginAttempts: getInt("LOGIN_RATE_LIMIT", 5), LoginIPAttempts: getInt("LOGIN_IP_RATE_LIMIT", 30), LoginWindow: time.Duration(getInt("LOGIN_RATE_WINDOW_MINUTES", 15)) * time.Minute},
-		Storage:   Storage{Path: get("STORAGE_PATH", "./storage"), MaxUploadBytes: int64(getInt("MAX_UPLOAD_MB", 20)) * 1024 * 1024},
-		Bootstrap: Bootstrap{Email: strings.TrimSpace(os.Getenv("BOOTSTRAP_ADMIN_EMAIL")), EmployeeCode: strings.TrimSpace(os.Getenv("BOOTSTRAP_ADMIN_EMPLOYEE_CODE")), Name: strings.TrimSpace(os.Getenv("BOOTSTRAP_ADMIN_NAME")), Password: os.Getenv("BOOTSTRAP_ADMIN_PASSWORD")},
-		LogLevel:  parseLogLevel(get("LOG_LEVEL", "info")),
+		Session:           Session{Secret: os.Getenv("SESSION_SECRET"), TTL: time.Duration(getInt("SESSION_TTL_HOURS", 24)) * time.Hour},
+		Auth:              Auth{LoginAttempts: getInt("LOGIN_RATE_LIMIT", 5), LoginIPAttempts: getInt("LOGIN_IP_RATE_LIMIT", 30), LoginWindow: time.Duration(getInt("LOGIN_RATE_WINDOW_MINUTES", 15)) * time.Minute},
+		Storage:           Storage{Path: get("STORAGE_PATH", "./storage"), MaxUploadBytes: int64(getInt("MAX_UPLOAD_MB", 20)) * 1024 * 1024},
+		Bootstrap:         Bootstrap{Email: strings.TrimSpace(os.Getenv("BOOTSTRAP_ADMIN_EMAIL")), EmployeeCode: strings.TrimSpace(os.Getenv("BOOTSTRAP_ADMIN_EMPLOYEE_CODE")), Name: strings.TrimSpace(os.Getenv("BOOTSTRAP_ADMIN_NAME")), Password: os.Getenv("BOOTSTRAP_ADMIN_PASSWORD")},
+		ChatEncryptionKey: os.Getenv("CHAT_ENCRYPTION_KEY"),
+		LogLevel:          parseLogLevel(get("LOG_LEVEL", "info")),
 	}
 	if err := c.Validate(); err != nil {
 		return Config{}, err

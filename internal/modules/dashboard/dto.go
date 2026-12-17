@@ -29,7 +29,7 @@ var PlannedMenuGroups = []MenuGroup{
 	}},
 	{Label: "Sistem", Items: []MenuItem{
 		{Label: "Profil & Perangkat", Icon: "fa-user-gear", Stage: "Tersedia", Href: "/profile", Enabled: true},
-		{Label: "Audit Log", Icon: "fa-clock-rotate-left", Stage: "Tahap 6"},
+		{Label: "Audit Log", Icon: "fa-clock-rotate-left", Stage: "Tersedia", Href: "/admin/audit", Permission: "audit_logs.view"},
 		{Label: "Pengaturan", Icon: "fa-gear", Stage: "Tahap 6"},
 	}},
 }

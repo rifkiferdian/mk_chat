@@ -20,7 +20,7 @@ type testDriver struct{}
 func TestChatEndpointsRequireAuthentication(t *testing.T) {
 	db, _ := sql.Open("router-test", "")
 	defer db.Close()
-	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}}
+	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}, ChatEncryptionKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="}
 	r, err := New(cfg, db)
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func (testConn) Ping(context.Context) error          { return nil }
 func TestMain(m *testing.M)                          { sql.Register("router-test", testDriver{}); m.Run() }
 func TestHealth(t *testing.T) {
 	db, _ := sql.Open("router-test", "")
-	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}}
+	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}, ChatEncryptionKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="}
 	r, err := New(cfg, db)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestHealth(t *testing.T) {
 
 func TestHomeRequiresAuthentication(t *testing.T) {
 	db, _ := sql.Open("router-test", "")
-	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}}
+	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}, ChatEncryptionKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="}
 	r, err := New(cfg, db)
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestHomeRequiresAuthentication(t *testing.T) {
 
 func TestLoginPageRendersForm(t *testing.T) {
 	db, _ := sql.Open("router-test", "")
-	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}}
+	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}, ChatEncryptionKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="}
 	r, err := New(cfg, db)
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestChatRegistersBeforeAlpineStarts(t *testing.T) {
 func TestBookmarksPageRequiresAuthentication(t *testing.T) {
 	db, _ := sql.Open("router-test", "")
 	defer db.Close()
-	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}}
+	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}, ChatEncryptionKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="}
 	r, err := New(cfg, db)
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +145,7 @@ func TestBookmarksPageRequiresAuthentication(t *testing.T) {
 func TestAnnouncementPagesRequireAuthentication(t *testing.T) {
 	db, _ := sql.Open("router-test", "")
 	defer db.Close()
-	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}}
+	cfg := config.Config{App: config.App{Name: "Company Chat", Environment: "test"}, Database: config.Database{QueryTimeout: time.Second}, ChatEncryptionKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="}
 	r, err := New(cfg, db)
 	if err != nil {
 		t.Fatal(err)

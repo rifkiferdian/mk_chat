@@ -34,10 +34,32 @@ func (r *SQLRepository) Summary(ctx context.Context, userID uint64) (ViewModel, 
 	if err = rows.Err(); err != nil {
 		return ViewModel{}, fmt.Errorf("iterate roles: %w", err)
 	}
-	vm.Permissions, _ = r.names(ctx, `SELECT DISTINCT p.name FROM permissions p LEFT JOIN model_has_permissions mp ON mp.permission_id=p.id AND mp.model_type='User' AND mp.model_id=? LEFT JOIN role_has_permissions rp ON rp.permission_id=p.id LEFT JOIN model_has_roles mr ON mr.role_id=rp.role_id AND mr.model_type='User' AND mr.model_id=? WHERE mp.model_id IS NOT NULL OR mr.model_id IS NOT NULL ORDER BY p.name`, userID, userID)
-	vm.RecentUsers, _ = r.recentUsers(ctx)
-	vm.RecentDepartments, _ = r.recentDepartments(ctx)
-	vm.RecentAudits, _ = r.recentAudits(ctx)
+	if err = rows.Close(); err != nil {
+		return ViewModel{}, fmt.Errorf("close role rows: %w", err)
+	}
+	vm.Permissions, err = r.names(ctx, `SELECT DISTINCT p.name FROM permissions p LEFT JOIN model_has_permissions mp ON mp.permission_id=p.id AND mp.model_type='User' AND mp.model_id=? LEFT JOIN role_has_permissions rp ON rp.permission_id=p.id LEFT JOIN model_has_roles mr ON mr.role_id=rp.role_id AND mr.model_type='User' AND mr.model_id=? WHERE mp.model_id IS NOT NULL OR mr.model_id IS NOT NULL ORDER BY p.name`, userID, userID)
+	if err = r.db.QueryRowContext(ctx, `SELECT
+ (SELECT COUNT(*) FROM conversation_members cm WHERE cm.user_id=? AND cm.left_at IS NULL),
+ (SELECT COUNT(*) FROM conversation_members cm JOIN messages m ON m.conversation_id=cm.conversation_id WHERE cm.user_id=? AND cm.left_at IS NULL AND m.sender_id<>? AND m.deleted_at IS NULL AND m.id>COALESCE(cm.last_read_message_id,0)),
+ (SELECT COUNT(*) FROM outlet_members om JOIN outlets o ON o.id=om.outlet_id WHERE om.user_id=? AND o.is_active=1)`, userID, userID, userID, userID).Scan(&vm.Personal.Conversations, &vm.Personal.UnreadMessages, &vm.Personal.Outlets); err != nil {
+		return ViewModel{}, fmt.Errorf("dashboard personal statistics: %w", err)
+	}
+	if err != nil {
+		return ViewModel{}, fmt.Errorf("dashboard permissions: %w", err)
+	}
+	allowed := map[string]bool{}
+	for _, permission := range vm.Permissions {
+		allowed[permission] = true
+	}
+	if allowed["users.view"] {
+		vm.RecentUsers, _ = r.recentUsers(ctx)
+	}
+	if allowed["departments.view"] {
+		vm.RecentDepartments, _ = r.recentDepartments(ctx)
+	}
+	if allowed["audit_logs.view"] {
+		vm.RecentAudits, _ = r.recentAudits(ctx)
+	}
 	return vm, nil
 }
 func (r *SQLRepository) names(ctx context.Context, q string, args ...any) ([]string, error) {

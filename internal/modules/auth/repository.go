@@ -36,13 +36,23 @@ func (r *SQLRepository) FindUserByIdentity(ctx context.Context, identity string)
 }
 
 func (r *SQLRepository) CreateSession(ctx context.Context, userID uint64, tokenHash string, meta SessionMeta, expires time.Time) error {
-	_, err := r.db.ExecContext(ctx, `INSERT INTO user_sessions(user_id,token_hash,device_name,ip_address,user_agent,expires_at) VALUES(?,?,?,?,?,?)`, userID, tokenHash, meta.DeviceName, meta.IPAddress, meta.UserAgent, expires)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, "INSERT INTO user_sessions(user_id,token_hash,device_name,ip_address,user_agent,expires_at) VALUES(?,?,?,?,?,?)", userID, tokenHash, meta.DeviceName, meta.IPAddress, meta.UserAgent, expires); err != nil {
 		return fmt.Errorf("create session: %w", err)
 	}
-	return nil
+	if _, err = tx.ExecContext(ctx, "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata,ip_address) VALUES(?,'auth.login','User',?,JSON_OBJECT('device',?),?)", userID, userID, meta.DeviceName, meta.IPAddress); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
-
+func (r *SQLRepository) RecordLoginFailure(ctx context.Context, identity, ip string) error {
+	_, err := r.db.ExecContext(ctx, "INSERT INTO audit_logs(action,entity_type,metadata,ip_address) VALUES('auth.login_failed','User',JSON_OBJECT('identity',?),?)", identity, ip)
+	return err
+}
 func (r *SQLRepository) FindActiveSession(ctx context.Context, tokenHash string) (Session, User, error) {
 	var s Session
 	var u User
@@ -89,9 +99,24 @@ func (r *SQLRepository) RotateSession(ctx context.Context, oldHash, newHash stri
 }
 
 func (r *SQLRepository) RevokeSession(ctx context.Context, tokenHash string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,NOW(3)) WHERE token_hash=?`, tokenHash)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("revoke session: %w", err)
+		return err
 	}
-	return nil
+	defer tx.Rollback()
+	var userID uint64
+	err = tx.QueryRowContext(ctx, "SELECT user_id FROM user_sessions WHERE token_hash=? AND revoked_at IS NULL FOR UPDATE", tokenHash).Scan(&userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE user_sessions SET revoked_at=NOW(3) WHERE token_hash=?", tokenHash); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES(?,'auth.logout','User',?,JSON_OBJECT())", userID, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
