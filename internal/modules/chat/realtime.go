@@ -14,6 +14,7 @@ import (
 	"company-chat/internal/config"
 	"company-chat/internal/modules/auth"
 	"company-chat/internal/platform/httpx"
+	"company-chat/internal/platform/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 )
@@ -111,17 +112,20 @@ func (h *Hub) Close() {
 }
 
 type Handler struct {
-	repo    *Repository
-	hub     *Hub
-	auth    *auth.Service
-	timeout time.Duration
-	appName string
-	origin  string
+	repo      *Repository
+	hub       *Hub
+	auth      *auth.Service
+	timeout   time.Duration
+	appName   string
+	origin    string
+	storage   *storage.Local
+	maxUpload int64
 }
 
 func NewHandler(r *Repository, h *Hub, a *auth.Service, cfg config.Config) *Handler {
-	return &Handler{r, h, a, cfg.Database.QueryTimeout, cfg.App.Name, strings.TrimRight(cfg.App.BaseURL, "/")}
+	return &Handler{repo: r, hub: h, auth: a, timeout: cfg.Database.QueryTimeout, appName: cfg.App.Name, origin: strings.TrimRight(cfg.App.BaseURL, "/"), maxUpload: cfg.Storage.MaxUploadBytes}
 }
+func (h *Handler) SetAttachmentStorage(s *storage.Local) { h.storage = s }
 func (h *Handler) Page(c *gin.Context) {
 	u, _ := auth.CurrentUser(c)
 	c.HTML(200, "chat", gin.H{"Title": "Chat pribadi", "AppName": h.appName, "User": u, "Active": "chat"})

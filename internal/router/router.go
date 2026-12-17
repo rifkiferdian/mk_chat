@@ -135,6 +135,7 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 		return nil, cipherErr
 	}
 	chatHandler := chat.NewHandler(chat.NewEncryptedRepository(db, chatCipher), chatHub, authService, cfg)
+	chatHandler.SetAttachmentStorage(privateStorage)
 	r.GET("/chat", requireWebAuth, chatHandler.Page)
 	r.GET("/bookmarks", requireWebAuth, chatHandler.BookmarksPage)
 	chatAPI := r.Group("/api/v1/chat", requireAuth)
@@ -159,6 +160,8 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 		manageGroup(c)
 	}, chatHandler.ChangeGroup)
 	chatAPI.GET("/conversations/:id/messages", chatHandler.History)
+	chatAPI.POST("/attachments", csrfGuard, chatHandler.UploadAttachment)
+	chatAPI.GET("/attachments/:id", chatHandler.DownloadAttachment)
 	chatAPI.PATCH("/conversations/:id/messages/:messageID", csrfGuard, chatHandler.Edit)
 	chatAPI.GET("/conversations/:id/saved", chatHandler.Saved)
 	chatAPI.PUT("/conversations/:id/messages/:messageID/flags/:kind", csrfGuard, chatHandler.Flag)

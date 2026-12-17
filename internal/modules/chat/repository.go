@@ -30,17 +30,18 @@ type Conversation struct {
 	Preview     string `json:"preview"`
 }
 type Message struct {
-	ID             uint64     `json:"id"`
-	ConversationID uint64     `json:"conversation_id"`
-	SenderID       uint64     `json:"sender_id"`
-	ClientID       string     `json:"client_message_id"`
-	Body           string     `json:"body"`
-	CreatedAt      time.Time  `json:"created_at"`
-	EditedAt       *time.Time `json:"edited_at,omitempty"`
-	ReplyID        *uint64    `json:"reply_to_message_id,omitempty"`
-	ReplyBody      string     `json:"reply_body,omitempty"`
-	Forwarded      bool       `json:"is_forwarded"`
-	SenderName     string     `json:"sender_name"`
+	ID             uint64      `json:"id"`
+	ConversationID uint64      `json:"conversation_id"`
+	SenderID       uint64      `json:"sender_id"`
+	ClientID       string      `json:"client_message_id"`
+	Body           string      `json:"body"`
+	CreatedAt      time.Time   `json:"created_at"`
+	EditedAt       *time.Time  `json:"edited_at,omitempty"`
+	ReplyID        *uint64     `json:"reply_to_message_id,omitempty"`
+	ReplyBody      string      `json:"reply_body,omitempty"`
+	Forwarded      bool        `json:"is_forwarded"`
+	SenderName     string      `json:"sender_name"`
+	Attachment     *Attachment `json:"attachment,omitempty"`
 }
 
 const messageColumns = "id,conversation_id,sender_id,client_message_id,body,created_at,edited_at,reply_to_message_id,is_forwarded,COALESCE((SELECT parent.body FROM messages parent WHERE parent.id=messages.reply_to_message_id AND parent.conversation_id=messages.conversation_id AND parent.deleted_at IS NULL),''),COALESCE((SELECT sender.name FROM users sender WHERE sender.id=messages.sender_id),'Pengguna')"
@@ -212,7 +213,17 @@ func (r *Repository) History(ctx context.Context, cid, uid, before uint64) ([]Me
 		}
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i := range out {
+		out[i].Attachment, err = r.attachmentForMessage(ctx, out[i].ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 func (r *Repository) Send(ctx context.Context, cid, uid uint64, client, body string, options ...SendOptions) (Message, []uint64, error) {
 	if !validBody(body) || !validUUID(client) {

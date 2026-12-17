@@ -65,6 +65,20 @@ func (c *MessageCipher) Decrypt(cid uint64, body string) (string, error) {
 	}
 	return string(plain), nil
 }
+func (c *MessageCipher) EncryptBytes(cid uint64, plain []byte) ([]byte, error) {
+	nonce := make([]byte, c.aead.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, err
+	}
+	return c.aead.Seal(nonce, nonce, plain, associatedData(cid)), nil
+}
+func (c *MessageCipher) DecryptBytes(cid uint64, sealed []byte) ([]byte, error) {
+	n := c.aead.NonceSize()
+	if len(sealed) < n {
+		return nil, errors.New("invalid encrypted attachment")
+	}
+	return c.aead.Open(nil, sealed[:n], sealed[n:], associatedData(cid))
+}
 func (c *MessageCipher) Migrate(ctx context.Context, db *sql.DB) (uint64, error) {
 	if c == nil {
 		return 0, errors.New("message cipher required")
