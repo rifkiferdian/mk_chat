@@ -104,6 +104,7 @@ document.addEventListener('alpine:init', () => {
   flush(){if(this.socket?.readyState!==WebSocket.OPEN)return;let count=0;for(const p of this.pending){if(!p.failed&&Date.now()-p.sentAt>8000&&count++<5){this.socket.send(JSON.stringify({conversation_id:p.conversation_id,client_message_id:p.client_message_id,body:p.body,reply_to_message_id:p.reply_to_message_id}));p.sentAt=Date.now();}}},
   resend(p){p.failed=false;p.sentAt=0;this.flush();},
   initials(name=''){return name.trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toLocaleUpperCase('id-ID')||'?';},
+  personAvatar(id){return id===this.uid?'':this.people.find(person=>person.id===id)?.avatar_url||'';},
   avatarColor(name=''){const colors=['chat-avatar-orange','chat-avatar-blue','chat-avatar-purple','chat-avatar-green'];const hash=Array.from(name).reduce((sum,char)=>sum+char.codePointAt(0),0);return colors[hash%colors.length];},
   day(value){if(!value)return '';const date=new Date(value);const today=new Date();if(date.toDateString()===today.toDateString())return 'Hari ini';const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);if(date.toDateString()===yesterday.toDateString())return 'Kemarin';return date.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});},
   time(value){return new Date(value).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});}

@@ -53,7 +53,7 @@ func (c *groupConn) QueryContext(_ context.Context, q string, args []driver.Name
 		if !strings.Contains(q, "AND c.type='DIRECT'") || !strings.Contains(q, "c.type IN ('DIRECT','GROUP')") {
 			return nil, errors.New("group lists must not multiply rows through group members")
 		}
-		return &editRows{[]string{"id", "type", "name", "description", "role", "count", "peer_id", "peer_name", "code", "department", "job_title", "preview"}, [][]driver.Value{{int64(9), "GROUP", "Team", "Description", "OWNER", int64(3), int64(0), "", "", "", "", ""}, {int64(10), "DIRECT", "", "", "MEMBER", int64(2), int64(2), "Budi", "EMP2", "ME", "Developer", "Hello"}}}, nil
+		return &editRows{[]string{"id", "type", "name", "description", "role", "count", "peer_id", "peer_name", "code", "department", "job_title", "avatar_path", "preview"}, [][]driver.Value{{int64(9), "GROUP", "Team", "Description", "OWNER", int64(3), int64(0), "", "", "", "", "", ""}, {int64(10), "DIRECT", "", "", "MEMBER", int64(2), int64(2), "Budi", "EMP2", "ME", "Developer", "avatars/budi.jpg", "Hello"}}}, nil
 	case strings.Contains(q, "SELECT c.id,c.name"):
 		if !strings.Contains(q, "own.user_id=? AND own.left_at IS NULL") || !strings.Contains(q, "c.type='GROUP'") {
 			return nil, errors.New("group info must require active membership")
@@ -206,7 +206,7 @@ func TestGroupAndDirectListMetadata(t *testing.T) {
 	if err != nil || len(items) != 2 {
 		t.Fatalf("invalid list %v %v", items, err)
 	}
-	if items[0].Type != "GROUP" || items[0].Peer.Name != "Team" || items[0].Peer.EmployeeCode != "3 anggota" || items[1].Peer.ID != 2 {
+	if items[0].Type != "GROUP" || items[0].Peer.Name != "Team" || items[0].Peer.EmployeeCode != "3 anggota" || items[1].Peer.ID != 2 || items[1].Peer.AvatarURL != "/api/v1/chat/people/2/avatar" {
 		t.Fatalf("invalid conversation metadata: %#v", items)
 	}
 }

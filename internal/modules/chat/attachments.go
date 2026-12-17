@@ -309,3 +309,33 @@ func (h *Handler) DownloadAttachment(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
 	c.Data(http.StatusOK, kind, plain)
 }
+
+func (h *Handler) PersonAvatar(c *gin.Context) {
+	id, err := parseID(c.Param("id"))
+	if err != nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	var key string
+	err = h.repo.db.QueryRowContext(c.Request.Context(), "SELECT COALESCE(avatar_path,'') FROM users WHERE id=? AND is_active=1", id).Scan(&key)
+	if err != nil || key == "" {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	kind := map[string]string{".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}[strings.ToLower(filepath.Ext(key))]
+	if kind == "" {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	file, err := h.storage.Open(c.Request.Context(), key)
+	if err != nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	defer file.Close()
+	c.Header("Content-Type", kind)
+	c.Header("Content-Disposition", "inline")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Cache-Control", "private, no-store")
+	_, _ = io.Copy(c.Writer, file)
+}

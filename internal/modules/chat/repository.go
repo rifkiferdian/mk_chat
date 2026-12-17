@@ -18,6 +18,7 @@ type Person struct {
 	EmployeeCode   string `json:"employee_code"`
 	DepartmentName string `json:"department_name"`
 	JobTitle       string `json:"job_title"`
+	AvatarURL      string `json:"avatar_url,omitempty"`
 }
 type Conversation struct {
 	ID          uint64 `json:"id"`
@@ -72,7 +73,7 @@ func NewEncryptedRepository(db *sql.DB, cipher *MessageCipher) *Repository {
 }
 
 func (r *Repository) People(ctx context.Context, uid uint64, q string) ([]Person, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT u.id,u.name,u.employee_code,COALESCE(d.name,''),COALESCE(u.job_title,'') FROM users u LEFT JOIN departments d ON d.id=u.department_id WHERE u.is_active=1 AND u.id<>? AND (u.name LIKE ? OR u.employee_code LIKE ?) ORDER BY u.name,u.id`, uid, "%"+q+"%", "%"+q+"%")
+	rows, err := r.db.QueryContext(ctx, `SELECT u.id,u.name,u.employee_code,COALESCE(d.name,''),COALESCE(u.job_title,''),COALESCE(u.avatar_path,'') FROM users u LEFT JOIN departments d ON d.id=u.department_id WHERE u.is_active=1 AND u.id<>? AND (u.name LIKE ? OR u.employee_code LIKE ?) ORDER BY u.name,u.id`, uid, "%"+q+"%", "%"+q+"%")
 	if err != nil {
 		return nil, err
 	}
@@ -80,8 +81,12 @@ func (r *Repository) People(ctx context.Context, uid uint64, q string) ([]Person
 	out := []Person{}
 	for rows.Next() {
 		var p Person
-		if err = rows.Scan(&p.ID, &p.Name, &p.EmployeeCode, &p.DepartmentName, &p.JobTitle); err != nil {
+		var avatarPath string
+		if err = rows.Scan(&p.ID, &p.Name, &p.EmployeeCode, &p.DepartmentName, &p.JobTitle, &avatarPath); err != nil {
 			return nil, err
+		}
+		if avatarPath != "" {
+			p.AvatarURL = fmt.Sprintf("/api/v1/chat/people/%d/avatar", p.ID)
 		}
 		out = append(out, p)
 	}
@@ -90,7 +95,7 @@ func (r *Repository) People(ctx context.Context, uid uint64, q string) ([]Person
 func (r *Repository) List(ctx context.Context, uid uint64) ([]Conversation, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT c.id,c.type,COALESCE(c.name,''),COALESCE(c.description,''),own.member_role,
  (SELECT COUNT(*) FROM conversation_members members WHERE members.conversation_id=c.id AND members.left_at IS NULL),
- COALESCE(u.id,0),COALESCE(u.name,''),COALESCE(u.employee_code,''),COALESCE(d.name,''),COALESCE(u.job_title,''),COALESCE(m.body,'')
+ COALESCE(u.id,0),COALESCE(u.name,''),COALESCE(u.employee_code,''),COALESCE(d.name,''),COALESCE(u.job_title,''),COALESCE(u.avatar_path,''),COALESCE(m.body,'')
  FROM conversations c JOIN conversation_members own ON own.conversation_id=c.id AND own.user_id=? AND own.left_at IS NULL
  LEFT JOIN conversation_members peer ON peer.conversation_id=c.id AND peer.user_id<>? AND peer.left_at IS NULL AND c.type='DIRECT'
  LEFT JOIN users u ON u.id=peer.user_id LEFT JOIN departments d ON d.id=u.department_id
@@ -103,8 +108,12 @@ func (r *Repository) List(ctx context.Context, uid uint64) ([]Conversation, erro
 	out := []Conversation{}
 	for rows.Next() {
 		var c Conversation
-		if err = rows.Scan(&c.ID, &c.Type, &c.Name, &c.Description, &c.MyRole, &c.MemberCount, &c.Peer.ID, &c.Peer.Name, &c.Peer.EmployeeCode, &c.Peer.DepartmentName, &c.Peer.JobTitle, &c.Preview); err != nil {
+		var avatarPath string
+		if err = rows.Scan(&c.ID, &c.Type, &c.Name, &c.Description, &c.MyRole, &c.MemberCount, &c.Peer.ID, &c.Peer.Name, &c.Peer.EmployeeCode, &c.Peer.DepartmentName, &c.Peer.JobTitle, &avatarPath, &c.Preview); err != nil {
 			return nil, err
+		}
+		if avatarPath != "" {
+			c.Peer.AvatarURL = fmt.Sprintf("/api/v1/chat/people/%d/avatar", c.Peer.ID)
 		}
 		if c.Preview, err = r.cipher.Decrypt(c.ID, c.Preview); err != nil {
 			return nil, err
