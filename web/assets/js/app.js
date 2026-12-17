@@ -4,7 +4,17 @@ if(document.querySelector('meta[name="chat-user-id"]'))fetch('/api/v1/settings/p
 document.addEventListener("alpine:init", () => {
   Alpine.data("shell", () => ({
     dark: localStorage.getItem("theme") === "dark",
-    init() { this.applyTheme(); window.chatNotifications?.start(); },
+    unreadTotal: 0,
+    unreadListener: null,
+    init() {
+      this.applyTheme();
+      this.unreadListener = event => this.setUnread(event.detail);
+      window.addEventListener('chat:unread', this.unreadListener);
+      window.chatNotifications?.start();
+      this.setUnread(window.chatNotifications?.getUnreadCounts?.() || {});
+    },
+    destroy() { if (this.unreadListener) window.removeEventListener('chat:unread', this.unreadListener); },
+    setUnread(counts) { this.unreadTotal = Object.values(counts || {}).reduce((total, count) => total + Math.max(0, Number(count) || 0), 0); },
     toggleTheme() { this.dark = !this.dark; localStorage.setItem("theme", this.dark ? "dark" : "light"); this.applyTheme(); },
     applyTheme() { document.documentElement.classList.toggle("dark", this.dark); }
   }));
