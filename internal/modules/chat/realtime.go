@@ -128,7 +128,16 @@ func NewHandler(r *Repository, h *Hub, a *auth.Service, cfg config.Config) *Hand
 func (h *Handler) SetAttachmentStorage(s *storage.Local) { h.storage = s }
 func (h *Handler) Page(c *gin.Context) {
 	u, _ := auth.CurrentUser(c)
-	c.HTML(200, "chat", gin.H{"Title": "Chat pribadi", "AppName": h.appName, "User": u, "Active": "chat"})
+	department := "-"
+	if u.DepartmentID != nil {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), h.timeout)
+		defer cancel()
+		var name string
+		if err := h.repo.db.QueryRowContext(ctx, "SELECT name FROM departments WHERE id=?", *u.DepartmentID).Scan(&name); err == nil && strings.TrimSpace(name) != "" {
+			department = name
+		}
+	}
+	c.HTML(200, "chat", gin.H{"Title": "Chat pribadi", "AppName": h.appName, "User": u, "Active": "chat", "MyDepartment": department})
 }
 func (h *Handler) result(c *gin.Context, data any, err error) {
 	if err != nil {
