@@ -160,7 +160,7 @@ Menu titik tiga pada pesan menyediakan Balas, Salin, Teruskan, Bintang, Pin, dan
 
 Migrasi `00003_message_forwarding.sql` menambahkan kolom `messages.is_forwarded` dan dijalankan otomatis saat server dimulai. Restart server setelah memperbarui kode. Jalankan `npm run test:chat` untuk tes JavaScript dan `go test ./...` untuk tes server.
 
-Notifikasi berjalan pada seluruh halaman setelah login. Status judul tab, penanda pesan yang sudah diproses, dan aktivasi audio disimpan di sessionStorage per pengguna/tab agar bertahan saat berpindah menu. `GET /api/v1/chat/notifications` menetapkan cursor awal; `?after_id=ID` mengambil maksimal 100 pesan masuk sejak cursor untuk memulihkan event yang terlewat saat navigasi/reconnect. Suara memakai premium-message.wav dan tetap mengikuti izin autoplay browser.
+Notifikasi berjalan pada seluruh halaman setelah login. Status judul tab, penanda pesan yang sudah diproses, dan aktivasi audio disimpan di sessionStorage per pengguna/tab agar bertahan saat berpindah menu. `GET /api/v1/chat/notifications` menetapkan cursor awal; `?after_id=ID` mengambil maksimal 100 pesan masuk sejak cursor untuk memulihkan event yang terlewat saat navigasi/reconnect. Suara memakai chat-notification.mp3 dan tetap mengikuti izin autoplay browser.
 
 Badge pesan belum dibaca di kartu percakapan menggunakan `GET /api/v1/chat/unread`. Status baca disimpan pada `conversation_members.last_read_message_id` melalui `POST /api/v1/chat/conversations/:id/read` dengan `last_message_id` dari riwayat yang benar-benar dimuat. Pesan sendiri tidak dihitung, marker tidak bisa mundur, dan event `conversation.read` menyelaraskan perangkat milik pengguna yang sama. Tidak memerlukan migrasi tambahan.
 

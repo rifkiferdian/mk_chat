@@ -108,7 +108,7 @@ window.chatNotifications = (() => {
  function start(){
   const meta=document.querySelector('meta[name="chat-user-id"]');if(started||!meta||!Number(meta.content))return;
   started=true;uid=Number(meta.content);baseTitle=document.title;restore();updateTitle();
-  audioData=fetch('/static/audio/premium-message.wav').then(response=>{if(!response.ok)throw new Error('Audio unavailable');return response.arrayBuffer();}).catch(()=>null);
+  audioData=fetch('/static/audio/chat-notification.mp3').then(response=>{if(!response.ok)throw new Error('Audio unavailable');return response.arrayBuffer();}).catch(()=>null);
   document.addEventListener('pointerdown',unlockAudio);document.addEventListener('keydown',unlockAudio);
   document.addEventListener('visibilitychange',resume);window.addEventListener('focus',resume);
   window.addEventListener('pagehide',()=>{stopped=true;persist();clearTimeout(retryTimer);clearInterval(pollTimer);const previous=socket;socket=null;previous?.close();const previousAudio=audio;audio=null;audioBuffer=null;decoding=null;previousAudio?.close().catch(()=>{});});
