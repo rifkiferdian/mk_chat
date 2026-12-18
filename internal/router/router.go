@@ -151,7 +151,9 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	chatAPI.POST("/direct", csrfGuard, chatHandler.Direct)
 	chatAPI.POST("/groups", csrfGuard, permission("groups.create"), chatHandler.CreateGroup)
 	chatAPI.GET("/groups/:id", chatHandler.Group)
+	chatAPI.GET("/groups/:id/shared", chatHandler.GroupShared)
 	chatAPI.PATCH("/groups/:id", csrfGuard, permission("groups.manage_own"), chatHandler.ChangeGroup)
+	chatAPI.POST("/groups/:id/members/batch", csrfGuard, permission("groups.manage_own"), chatHandler.AddGroupMembers)
 	manageGroup := permission("groups.manage_own")
 	chatAPI.POST("/groups/:id/:action", csrfGuard, func(c *gin.Context) {
 		if c.Param("action") == "leave" {
@@ -161,6 +163,7 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 		manageGroup(c)
 	}, chatHandler.ChangeGroup)
 	chatAPI.GET("/conversations/:id/messages", chatHandler.History)
+	chatAPI.GET("/conversations/:id/shared", chatHandler.GroupShared)
 	chatAPI.POST("/attachments", csrfGuard, chatHandler.UploadAttachment)
 	chatAPI.GET("/attachments/:id", chatHandler.DownloadAttachment)
 	chatAPI.PATCH("/conversations/:id/messages/:messageID", csrfGuard, chatHandler.Edit)

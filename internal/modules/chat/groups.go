@@ -241,6 +241,105 @@ func (r *Repository) ChangeGroup(ctx context.Context, cid, uid uint64, kind stri
 	}
 	return ids, nil
 }
+func (r *Repository) AddGroupMembers(ctx context.Context, cid, uid uint64, targets []uint64) ([]uint64, error) {
+	if len(targets) == 0 || len(targets) >= maxGroupMembers {
+		return nil, ErrInvalid
+	}
+	unique := make(map[uint64]bool, len(targets))
+	for _, id := range targets {
+		if id == 0 || id == uid || unique[id] {
+			return nil, ErrInvalid
+		}
+		unique[id] = true
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var locked uint64
+	var last sql.NullInt64
+	err = tx.QueryRowContext(ctx, "SELECT id,last_message_id FROM conversations WHERE id=? AND type='GROUP' FOR UPDATE", cid).Scan(&locked, &last)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrForbidden
+	}
+	if err != nil {
+		return nil, err
+	}
+	ids, err := members(ctx, tx, cid, uid)
+	if err != nil {
+		return nil, err
+	}
+	var role string
+	if err = tx.QueryRowContext(ctx, "SELECT member_role FROM conversation_members WHERE conversation_id=? AND user_id=? AND left_at IS NULL", cid, uid).Scan(&role); err != nil {
+		return nil, err
+	}
+	if role != "OWNER" && role != "ADMIN" {
+		return nil, ErrGroupAdmin
+	}
+	var total int
+	if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM conversation_members WHERE conversation_id=? AND left_at IS NULL", cid).Scan(&total); err != nil {
+		return nil, err
+	}
+	toAdd := make([]uint64, 0, len(targets))
+	for _, id := range targets {
+		var found uint64
+		err = tx.QueryRowContext(ctx, "SELECT id FROM users WHERE id=? AND is_active=1 LOCK IN SHARE MODE", id).Scan(&found)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrForbidden
+		}
+		if err != nil {
+			return nil, err
+		}
+		var exists bool
+		if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=? AND left_at IS NULL)", cid, id).Scan(&exists); err != nil {
+			return nil, err
+		}
+		if !exists {
+			toAdd = append(toAdd, id)
+		}
+	}
+	if total+len(toAdd) > maxGroupMembers {
+		return nil, ErrGroupFull
+	}
+	for _, id := range toAdd {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO conversation_members(conversation_id,user_id,member_role,last_read_message_id) VALUES(?,?,'MEMBER',?) ON DUPLICATE KEY UPDATE left_at=NULL,joined_at=NOW(3),member_role='MEMBER',last_read_message_id=VALUES(last_read_message_id)", cid, id, last); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if len(toAdd) > 0 {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES(?,'groups.add_members','Group',?,JSON_OBJECT('member_count',?))", uid, cid, len(toAdd)); err != nil {
+			return nil, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+func (h *Handler) AddGroupMembers(c *gin.Context) {
+	cid, err := parseID(c.Param("id"))
+	if err != nil {
+		h.result(c, nil, err)
+		return
+	}
+	var req struct {
+		UserIDs []uint64 `json:"user_ids"`
+	}
+	if c.ShouldBindJSON(&req) != nil {
+		h.result(c, nil, ErrInvalid)
+		return
+	}
+	u, _ := auth.CurrentUser(c)
+	ctx, cancel := context.WithTimeout(c.Request.Context(), h.timeout)
+	defer cancel()
+	ids, err := h.repo.AddGroupMembers(ctx, cid, u.ID, req.UserIDs)
+	if err == nil {
+		h.hub.publishEvent(ids, Message{ConversationID: cid}, "conversation.changed")
+	}
+	h.result(c, gin.H{"id": cid}, err)
+}
 func (h *Handler) CreateGroup(c *gin.Context) {
 	var req GroupRequest
 	if c.ShouldBindJSON(&req) != nil {

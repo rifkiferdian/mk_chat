@@ -56,7 +56,9 @@
   .chat-page-header { @apply flex shrink-0 items-center justify-between gap-3 px-4 py-5 sm:px-8 sm:py-6; }
   .chat-connection { @apply hidden items-center gap-2 text-xs font-medium text-slate-500 sm:flex dark:text-slate-400; }
   .chat-icon-button { @apply grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-brand-300 hover:text-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-slate-700 dark:bg-slate-900; }
-  .chat-workspace { @apply mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mx-8 sm:mb-6 dark:border-slate-800 dark:bg-slate-900; }
+  .chat-workspace { @apply relative mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mx-8 sm:mb-6 dark:border-slate-800 dark:bg-slate-900; }
+  .chat-group-scrim { @apply absolute inset-0 z-20 bg-slate-950/35 backdrop-blur-[2px]; }
+  .chat-group-aside { @apply absolute inset-y-0 right-0 z-30 w-[min(100%,380px)] overflow-hidden border-l border-slate-200 bg-slate-50 shadow-2xl dark:border-slate-800 dark:bg-slate-950; }
   .chat-list { @apply w-full shrink-0 flex-col border-r border-slate-100 md:w-72 xl:w-80 dark:border-slate-800; }
   .chat-search { @apply flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 transition focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-500/10 dark:border-slate-700 dark:bg-slate-800; }
   .chat-search input { @apply min-w-0 flex-1 border-0 bg-transparent py-3 text-xs outline-none placeholder:text-slate-400; }
@@ -119,6 +121,10 @@
   .chat-send { @apply grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 text-sm text-white shadow-md shadow-brand-500/20 transition duration-200 enabled:hover:from-brand-500 enabled:hover:to-brand-700 enabled:active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:from-slate-100 disabled:to-slate-100 disabled:text-slate-400 disabled:shadow-none dark:disabled:from-slate-700 dark:disabled:to-slate-700 dark:disabled:text-slate-500; }
 }
 @media (min-width: 1024px) { .chat-main { height: 100dvh; } }
+@media (min-width: 1280px) {
+  .chat-group-aside { position: relative; inset: auto; z-index: auto; flex: 0 0 320px; width: 320px; height: auto; box-shadow: none; }
+  .chat-group-aside > section { width: 320px; }
+}
 @media (max-width: 639px) { .chat-page-header .header-eyebrow { font-size: 9px; } }
 
 @layer components {
