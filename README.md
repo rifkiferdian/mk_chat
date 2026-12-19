@@ -84,6 +84,11 @@ Tidak ada tabel tambahan pada Tahap 1 selain tabel versioning milik Goose (`goos
 
 Web menggunakan cookie `company_chat_session` yang HttpOnly dan SameSite=Lax. Cookie ditandai Secure pada HTTPS/production. Klien Flutter memakai bearer token dari respons login/refresh dan tidak menyimpannya dalam web `localStorage`. Login dibatasi per identitas dan per IP melalui `LOGIN_RATE_*`.
 
+### Undangan staff
+
+Admin membuat staff melalui menu Staff dengan password awal dikosongkan. Akun tersebut menunggu aktivasi dan tidak dapat login. Tombol tautan pada baris staff menghasilkan undangan sekali pakai yang berlaku 24 jam. Admin menyalin tautan dan membagikannya kepada staff; pembuatan undangan baru membatalkan tautan sebelumnya. Staff memasukkan kode pegawai dan membuat password di halaman aktivasi. Akun yang sudah aktif tidak dapat diberi undangan aktivasi ulang; gunakan reset password bila diperlukan. Atur `APP_BASE_URL` ke alamat HTTPS yang dapat diakses staff agar tautan yang disalin benar.
+Email staff boleh dikosongkan dan ditambahkan kemudian oleh admin. Staff tanpa email login menggunakan kode pegawai.
+
 Contoh login API:
 
 ```powershell

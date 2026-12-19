@@ -2,6 +2,8 @@ package users
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"net/mail"
 	"strings"
@@ -45,8 +47,16 @@ func (s *Service) Create(ctx context.Context, req CreateRequest, actor uint64) (
 		}
 		req.OutletIDs = &ids
 	}
-	if !valid(req.EmployeeCode, req.Name, req.Email, req.Role) || !security.ValidUserPassword(req.Password) {
+	if !valid(req.EmployeeCode, req.Name, req.Email, req.Role) || (req.Password != "" && !security.ValidUserPassword(req.Password)) {
 		return User{}, ErrInvalid
+	}
+	if req.Password == "" {
+		req.Invitation = true
+		secret := make([]byte, 32)
+		if _, err := rand.Read(secret); err != nil {
+			return User{}, err
+		}
+		req.Password = hex.EncodeToString(secret)
 	}
 	hash, err := security.HashPassword(req.Password)
 	if err != nil {
@@ -85,8 +95,14 @@ func (s *Service) ResetPassword(ctx context.Context, id, actor uint64, password 
 	return s.repo.ResetPassword(ctx, id, actor, hash)
 }
 func valid(code, name, email, role string) bool {
+	if len(code) < 2 || len(code) > 50 || len(name) < 2 || len(name) > 150 || role == "" {
+		return false
+	}
+	if email == "" {
+		return true
+	}
 	address, err := mail.ParseAddress(email)
-	return len(code) >= 2 && len(code) <= 50 && len(name) >= 2 && len(name) <= 150 && err == nil && address.Address == email && role != ""
+	return err == nil && address.Address == email
 }
 func normalizeCreate(r *CreateRequest) {
 	r.EmployeeCode = strings.ToUpper(strings.TrimSpace(r.EmployeeCode))

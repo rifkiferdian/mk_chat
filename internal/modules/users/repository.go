@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
 
 var (
@@ -16,11 +17,11 @@ type Repository struct{ db *sql.DB }
 
 func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
-const userSelect = `SELECT u.id,u.department_id,d.name,u.employee_code,u.name,u.email,u.phone,u.job_title,u.bio,u.is_active,COALESCE(r.name,'staff'),u.last_seen_at,u.created_at FROM users u LEFT JOIN departments d ON d.id=u.department_id LEFT JOIN model_has_roles mhr ON mhr.model_type='User' AND mhr.model_id=u.id LEFT JOIN roles r ON r.id=mhr.role_id`
+const userSelect = `SELECT u.id,u.department_id,d.name,u.employee_code,u.name,COALESCE(u.email,''),u.phone,u.job_title,u.bio,u.is_active,u.activated_at IS NOT NULL,COALESCE(r.name,'staff'),u.last_seen_at,u.created_at FROM users u LEFT JOIN departments d ON d.id=u.department_id LEFT JOIN model_has_roles mhr ON mhr.model_type='User' AND mhr.model_id=u.id LEFT JOIN roles r ON r.id=mhr.role_id`
 
 func scanUser(s interface{ Scan(...any) error }) (User, error) {
 	var u User
-	err := s.Scan(&u.ID, &u.DepartmentID, &u.DepartmentName, &u.EmployeeCode, &u.Name, &u.Email, &u.Phone, &u.JobTitle, &u.Bio, &u.IsActive, &u.Role, &u.LastSeenAt, &u.CreatedAt)
+	err := s.Scan(&u.ID, &u.DepartmentID, &u.DepartmentName, &u.EmployeeCode, &u.Name, &u.Email, &u.Phone, &u.JobTitle, &u.Bio, &u.IsActive, &u.Activated, &u.Role, &u.LastSeenAt, &u.CreatedAt)
 	return u, err
 }
 func (r *Repository) List(ctx context.Context, q string, departmentID uint64, active *bool, before uint64, limit int) (Page, error) {
@@ -102,7 +103,11 @@ func (r *Repository) Create(ctx context.Context, req CreateRequest, passwordHash
 		return User{}, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO users(department_id,employee_code,name,email,password_hash,phone,job_title,bio,is_active) VALUES(?,?,?,?,?,?,?,?,1)`, req.DepartmentID, req.EmployeeCode, req.Name, req.Email, passwordHash, req.Phone, req.JobTitle, req.Bio)
+	var activatedAt any
+	if !req.Invitation {
+		activatedAt = time.Now()
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO users(department_id,employee_code,name,email,password_hash,phone,job_title,bio,is_active,activated_at) VALUES(?,?,?,NULLIF(?,''),?,?,?,?,1,?)`, req.DepartmentID, req.EmployeeCode, req.Name, req.Email, passwordHash, req.Phone, req.JobTitle, req.Bio, activatedAt)
 	if err != nil {
 		return User{}, fmt.Errorf("create user: %w", err)
 	}
@@ -130,7 +135,7 @@ func (r *Repository) Update(ctx context.Context, id, actor uint64, req UpdateReq
 		return User{}, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE users SET department_id=?,employee_code=?,name=?,email=?,phone=?,job_title=?,bio=? WHERE id=?`, req.DepartmentID, req.EmployeeCode, req.Name, req.Email, req.Phone, req.JobTitle, req.Bio, id)
+	res, err := tx.ExecContext(ctx, `UPDATE users SET department_id=?,employee_code=?,name=?,email=NULLIF(?,''),phone=?,job_title=?,bio=? WHERE id=?`, req.DepartmentID, req.EmployeeCode, req.Name, req.Email, req.Phone, req.JobTitle, req.Bio, id)
 	if err != nil {
 		return User{}, fmt.Errorf("update user: %w", err)
 	}

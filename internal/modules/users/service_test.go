@@ -48,6 +48,16 @@ func TestCreateNormalizesAndHashesPassword(t *testing.T) {
 		t.Fatalf("unexpected create: %#v hash=%q", f.created, f.hash)
 	}
 }
+func TestCreateWithoutEmailUsesInvitation(t *testing.T) {
+	f := &fakeStore{}
+	_, err := NewService(f).Create(context.Background(), CreateRequest{EmployeeCode: "EMP02", Name: "Staff Baru", Role: "staff"}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.created.Email != "" || !f.created.Invitation || !strings.HasPrefix(f.hash, "$argon2id$") {
+		t.Fatalf("unexpected invitation account: %#v", f.created)
+	}
+}
 func TestCannotDeactivateSelf(t *testing.T) {
 	err := NewService(&fakeStore{}).SetStatus(context.Background(), 7, 7, false)
 	if !errors.Is(err, ErrSelfDeactivate) {

@@ -16,6 +16,7 @@ import (
 	"company-chat/internal/modules/chat"
 	"company-chat/internal/modules/dashboard"
 	"company-chat/internal/modules/departments"
+	"company-chat/internal/modules/invitations"
 	"company-chat/internal/modules/profile"
 	"company-chat/internal/modules/rbac"
 	"company-chat/internal/modules/settings"
@@ -93,6 +94,10 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	departments.RegisterWeb(r, departmentHandler, requireWebAuth, permission("departments.view"))
 	departments.RegisterAPI(r.Group("/api/v1"), departmentHandler, requireAuth, csrfGuard, permission("departments.view"), permission("departments.manage"))
 	userHandler := users.NewHandler(users.NewService(users.NewRepository(db)), cfg, rbacService)
+	invitationHandler := invitations.New(db, cfg, csrfManager)
+	r.GET("/activate", invitationHandler.Page)
+	r.POST("/activate", invitationHandler.Activate)
+	r.POST("/api/v1/users/:id/invitation", requireAuth, csrfGuard, permission("users.create"), invitationHandler.Create)
 	userGuards := users.Guards{Auth: requireAuth, CSRF: csrfGuard, View: permission("users.view"), Create: permission("users.create"), Update: permission("users.update"), Deactivate: permission("users.deactivate")}
 	users.RegisterAPI(r.Group("/api/v1"), userHandler, userGuards)
 	userGuards.Auth = requireWebAuth

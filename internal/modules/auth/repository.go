@@ -25,7 +25,7 @@ func NewRepository(db *sql.DB) *SQLRepository { return &SQLRepository{db: db} }
 
 func (r *SQLRepository) FindUserByIdentity(ctx context.Context, identity string) (User, error) {
 	var u User
-	err := r.db.QueryRowContext(ctx, `SELECT id,department_id,employee_code,name,email,password_hash,avatar_path,job_title,is_active,last_seen_at FROM users WHERE email = ? OR employee_code = ? LIMIT 1`, strings.ToLower(identity), identity).Scan(&u.ID, &u.DepartmentID, &u.EmployeeCode, &u.Name, &u.Email, &u.PasswordHash, &u.AvatarPath, &u.JobTitle, &u.IsActive, &u.LastSeenAt)
+	err := r.db.QueryRowContext(ctx, `SELECT id,department_id,employee_code,name,COALESCE(email,''),password_hash,avatar_path,job_title,is_active,last_seen_at FROM users WHERE (email = ? OR employee_code = ?) AND activated_at IS NOT NULL LIMIT 1`, strings.ToLower(identity), identity).Scan(&u.ID, &u.DepartmentID, &u.EmployeeCode, &u.Name, &u.Email, &u.PasswordHash, &u.AvatarPath, &u.JobTitle, &u.IsActive, &u.LastSeenAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -56,7 +56,7 @@ func (r *SQLRepository) RecordLoginFailure(ctx context.Context, identity, ip str
 func (r *SQLRepository) FindActiveSession(ctx context.Context, tokenHash string) (Session, User, error) {
 	var s Session
 	var u User
-	err := r.db.QueryRowContext(ctx, `SELECT s.id,s.user_id,s.expires_at,s.revoked_at,u.id,u.department_id,u.employee_code,u.name,u.email,u.avatar_path,u.job_title,u.is_active,u.last_seen_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>NOW(3) AND u.is_active=1 LIMIT 1`, tokenHash).Scan(&s.ID, &s.UserID, &s.ExpiresAt, &s.RevokedAt, &u.ID, &u.DepartmentID, &u.EmployeeCode, &u.Name, &u.Email, &u.AvatarPath, &u.JobTitle, &u.IsActive, &u.LastSeenAt)
+	err := r.db.QueryRowContext(ctx, `SELECT s.id,s.user_id,s.expires_at,s.revoked_at,u.id,u.department_id,u.employee_code,u.name,COALESCE(u.email,''),u.avatar_path,u.job_title,u.is_active,u.last_seen_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>NOW(3) AND u.is_active=1 AND u.activated_at IS NOT NULL LIMIT 1`, tokenHash).Scan(&s.ID, &s.UserID, &s.ExpiresAt, &s.RevokedAt, &u.ID, &u.DepartmentID, &u.EmployeeCode, &u.Name, &u.Email, &u.AvatarPath, &u.JobTitle, &u.IsActive, &u.LastSeenAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, User{}, ErrNotFound
 	}

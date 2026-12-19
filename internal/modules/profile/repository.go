@@ -15,7 +15,7 @@ func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 func (r *Repository) Get(ctx context.Context, id uint64) (Profile, string, error) {
 	var p Profile
 	var hash string
-	err := r.db.QueryRowContext(ctx, `SELECT u.id,u.employee_code,u.name,u.email,u.phone,u.job_title,u.bio,u.avatar_path,d.name,u.password_hash FROM users u LEFT JOIN departments d ON d.id=u.department_id WHERE u.id=?`, id).Scan(&p.ID, &p.EmployeeCode, &p.Name, &p.Email, &p.Phone, &p.JobTitle, &p.Bio, &p.AvatarPath, &p.Department, &hash)
+	err := r.db.QueryRowContext(ctx, `SELECT u.id,u.employee_code,u.name,COALESCE(u.email,''),u.phone,u.job_title,u.bio,u.avatar_path,d.name,u.password_hash FROM users u LEFT JOIN departments d ON d.id=u.department_id WHERE u.id=?`, id).Scan(&p.ID, &p.EmployeeCode, &p.Name, &p.Email, &p.Phone, &p.JobTitle, &p.Bio, &p.AvatarPath, &p.Department, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Profile{}, "", ErrNotFound
 	}

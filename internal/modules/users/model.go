@@ -14,6 +14,7 @@ type User struct {
 	JobTitle       *string       `json:"job_title,omitempty"`
 	Bio            *string       `json:"bio,omitempty"`
 	IsActive       bool          `json:"is_active"`
+	Activated      bool          `json:"activated"`
 	Role           string        `json:"role"`
 	LastSeenAt     *time.Time    `json:"last_seen_at,omitempty"`
 	CreatedAt      time.Time     `json:"created_at"`
