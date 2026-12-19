@@ -26,6 +26,11 @@ func TestChatEndpointsRequireAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, endpoint := range []struct{ method, path string }{
+		{"POST", "/api/v1/chat/conversations/1/messages"},
+		{"GET", "/api/v1/mobile/announcements"},
+		{"GET", "/api/v1/mobile/announcements/meta"},
+		{"GET", "/api/v1/mobile/announcements/1"},
+		{"GET", "/api/v1/dashboard"},
 		{"GET", "/api/v1/navigation"}, {"DELETE", "/api/v1/outlets/1"}, {"GET", "/api/v1/announcements"}, {"GET", "/api/v1/announcements/meta"}, {"GET", "/api/v1/announcements/1"}, {"POST", "/api/v1/announcements"}, {"PATCH", "/api/v1/announcements/1"}, {"GET", "/api/v1/outlets"}, {"GET", "/api/v1/outlets/people"}, {"POST", "/api/v1/outlets"}, {"PATCH", "/api/v1/outlets/1"}, {"GET", "/api/v1/outlets/1/members"}, {"PUT", "/api/v1/outlets/1/members"}, {"DELETE", "/api/v1/outlets/1/members/1"}, {"GET", "/api/v1/chat/bookmarks"}, {"GET", "/api/v1/chat/conversations/1/receipts"}, {"GET", "/api/v1/chat/unread"}, {"POST", "/api/v1/chat/conversations/1/read"}, {"GET", "/api/v1/chat/notifications"}, {"GET", "/api/v1/chat/people"}, {"GET", "/api/v1/chat/conversations"},
 		{"PATCH", "/api/v1/chat/conversations/1/messages/1"},
 		{"GET", "/api/v1/chat/conversations/1/saved"},

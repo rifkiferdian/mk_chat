@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +11,26 @@ import (
 	"company-chat/internal/platform/security"
 	"github.com/gin-gonic/gin"
 )
+
+func TestMobileAuthRejectsMissingCredentials(t *testing.T) {
+	h := &Handler{}
+	r := gin.New()
+	r.POST("/login", h.APILogin)
+	r.POST("/refresh", h.Refresh)
+	r.GET("/me", h.Me)
+	for _, tc := range []struct {
+		method, path, body string
+		status             int
+	}{{"POST", "/login", "{}", 400}, {"POST", "/refresh", "", 401}, {"GET", "/me", "", 401}} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+		if w.Code != tc.status {
+			t.Fatalf("%s: got %d", tc.path, w.Code)
+		}
+	}
+}
 
 func TestSessionCookieSecurity(t *testing.T) {
 	gin.SetMode(gin.TestMode)

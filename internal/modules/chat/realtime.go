@@ -112,18 +112,19 @@ func (h *Hub) Close() {
 }
 
 type Handler struct {
-	repo      *Repository
-	hub       *Hub
-	auth      *auth.Service
-	timeout   time.Duration
-	appName   string
-	origin    string
-	storage   *storage.Local
-	maxUpload int64
+	repo       *Repository
+	hub        *Hub
+	auth       *auth.Service
+	timeout    time.Duration
+	appName    string
+	origin     string
+	webOrigins string
+	storage    *storage.Local
+	maxUpload  int64
 }
 
 func NewHandler(r *Repository, h *Hub, a *auth.Service, cfg config.Config) *Handler {
-	return &Handler{repo: r, hub: h, auth: a, timeout: cfg.Database.QueryTimeout, appName: cfg.App.Name, origin: strings.TrimRight(cfg.App.BaseURL, "/"), maxUpload: cfg.Storage.MaxUploadBytes}
+	return &Handler{repo: r, hub: h, auth: a, timeout: cfg.Database.QueryTimeout, appName: cfg.App.Name, origin: strings.TrimRight(cfg.App.BaseURL, "/"), webOrigins: cfg.CORSOrigins, maxUpload: cfg.Storage.MaxUploadBytes}
 }
 func (h *Handler) SetAttachmentStorage(s *storage.Local) { h.storage = s }
 func (h *Handler) Page(c *gin.Context) {
@@ -236,13 +237,23 @@ func validMessage(req sendRequest) bool {
 	return req.ConversationID > 0 && validUUID(req.ClientID) && validBody(req.Body)
 }
 func (h *Handler) Socket(c *gin.Context) {
-	upgrader := websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 4096, CheckOrigin: func(r *http.Request) bool {
+	upgrader := websocket.Upgrader{Subprotocols: []string{"mk-chat"}, ReadBufferSize: 1024, WriteBufferSize: 4096, CheckOrigin: func(r *http.Request) bool {
 		o := r.Header.Get("Origin")
 		if o == "" {
 			_, cookieAuth := auth.TokenFromRequest(c)
 			return cookieAuth == "bearer"
 		}
 		u, e := url.Parse(o)
+		if e == nil && u.User == nil && (u.Scheme == "https" || u.Scheme == "http") {
+			_, source := auth.TokenFromRequest(c)
+			if source == "bearer" {
+				for _, allowed := range strings.Split(h.webOrigins, ",") {
+					if strings.TrimSpace(allowed) == o {
+						return true
+					}
+				}
+			}
+		}
 		return e == nil && (u.Scheme == "https" || u.Scheme == "http") && u.User == nil && (o == h.origin || u.Host == r.Host)
 	}}
 	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)

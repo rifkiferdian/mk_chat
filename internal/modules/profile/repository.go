@@ -22,8 +22,14 @@ func (r *Repository) Get(ctx context.Context, id uint64) (Profile, string, error
 	if err != nil {
 		return Profile{}, "", fmt.Errorf("get profile: %w", err)
 	}
-	p.Roles, _ = r.names(ctx, `SELECT r.name FROM roles r JOIN model_has_roles m ON m.role_id=r.id WHERE m.model_type='User' AND m.model_id=? ORDER BY r.name`, id)
-	p.Permissions, _ = r.names(ctx, `SELECT DISTINCT p.name FROM permissions p LEFT JOIN model_has_permissions mp ON mp.permission_id=p.id AND mp.model_type='User' AND mp.model_id=? LEFT JOIN role_has_permissions rp ON rp.permission_id=p.id LEFT JOIN model_has_roles mr ON mr.role_id=rp.role_id AND mr.model_type='User' AND mr.model_id=? WHERE mp.model_id IS NOT NULL OR mr.model_id IS NOT NULL ORDER BY p.name`, id, id)
+	p.Roles, err = r.names(ctx, `SELECT r.name FROM roles r JOIN model_has_roles m ON m.role_id=r.id WHERE m.model_type='User' AND m.model_id=? ORDER BY r.name`, id)
+	if err != nil {
+		return Profile{}, "", fmt.Errorf("get profile roles: %w", err)
+	}
+	p.Permissions, err = r.names(ctx, `SELECT DISTINCT p.name FROM permissions p LEFT JOIN model_has_permissions mp ON mp.permission_id=p.id AND mp.model_type='User' AND mp.model_id=? LEFT JOIN role_has_permissions rp ON rp.permission_id=p.id LEFT JOIN model_has_roles mr ON mr.role_id=rp.role_id AND mr.model_type='User' AND mr.model_id=? WHERE mp.model_id IS NOT NULL OR mr.model_id IS NOT NULL ORDER BY p.name`, id, id)
+	if err != nil {
+		return Profile{}, "", fmt.Errorf("get profile permissions: %w", err)
+	}
 	return p, hash, nil
 }
 func (r *Repository) names(ctx context.Context, q string, args ...any) ([]string, error) {
@@ -48,7 +54,7 @@ func (r *Repository) Update(ctx context.Context, id uint64, req UpdateRequest) (
 		return Profile{}, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE users SET name=?,phone=?,job_title=?,bio=? WHERE id=?`, req.Name, req.Phone, req.JobTitle, req.Bio, id)
+	res, err := tx.ExecContext(ctx, `UPDATE users SET name=?,phone=COALESCE(?,phone),job_title=COALESCE(?,job_title),bio=COALESCE(?,bio) WHERE id=?`, req.Name, req.Phone, req.JobTitle, req.Bio, id)
 	if err != nil {
 		return Profile{}, err
 	}

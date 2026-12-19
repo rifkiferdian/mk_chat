@@ -26,7 +26,7 @@ type Service struct{ repo Store }
 func NewService(r Store) *Service { return &Service{repo: r} }
 func (s *Service) Get(ctx context.Context, id uint64) (Profile, error) {
 	p, _, err := s.repo.Get(ctx, id)
-	return p, err
+	return withAvatarURL(p), err
 }
 func (s *Service) Update(ctx context.Context, id uint64, r UpdateRequest) (Profile, error) {
 	r.Name = strings.TrimSpace(r.Name)
@@ -36,7 +36,17 @@ func (s *Service) Update(ctx context.Context, id uint64, r UpdateRequest) (Profi
 	if len(r.Name) < 2 {
 		return Profile{}, ErrInvalid
 	}
-	return s.repo.Update(ctx, id, r)
+	p, err := s.repo.Update(ctx, id, r)
+	return withAvatarURL(p), err
+}
+
+func withAvatarURL(p Profile) Profile {
+	p.AvatarURL = nil
+	if p.AvatarPath != nil && *p.AvatarPath != "" {
+		url := "/api/v1/profile/avatar"
+		p.AvatarURL = &url
+	}
+	return p
 }
 func (s *Service) ChangePassword(ctx context.Context, userID, sessionID uint64, current, next string) error {
 	_, hash, err := s.repo.Get(ctx, userID)

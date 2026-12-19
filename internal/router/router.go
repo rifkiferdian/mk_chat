@@ -45,6 +45,7 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	}
 	r := gin.New()
 	r.Use(gin.Recovery(), requestLogger())
+	r.Use(middleware.APICORS(cfg.CORSOrigins))
 	root, err := paths.ProjectRoot()
 	if err != nil {
 		return nil, err
@@ -66,6 +67,7 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	auth.RegisterAPIRoutes(r.Group("/api/v1"), authHandler, requireAuth)
 	dashboardHandler := dashboard.NewHandler(dashboard.NewService(dashboard.NewRepository(db)), cfg, csrfManager)
 	dashboard.RegisterRoutes(r, dashboardHandler, requireWebAuth)
+	r.GET("/api/v1/dashboard", requireAuth, dashboard.Mobile(db, cfg.Database.QueryTimeout, rbacService))
 
 	permission := func(name string) gin.HandlerFunc {
 		return middleware.RequirePermission(rbacService, cfg.Database.QueryTimeout, name)
@@ -113,6 +115,10 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	profile.RegisterWeb(r, profileHandler, requireWebAuth)
 	profile.RegisterAPI(r.Group("/api/v1"), profileHandler, requireAuth, csrfGuard)
 	announcementHandler := announcements.NewHandler(announcements.NewRepository(db), rbacService, cfg)
+	mobileAnnouncements := r.Group("/api/v1/mobile/announcements", requireAuth, permission("announcements.view"))
+	mobileAnnouncements.GET("", announcementHandler.MobileList)
+	mobileAnnouncements.GET("/meta", announcementHandler.MobileMeta)
+	mobileAnnouncements.GET("/:id", announcementHandler.MobileGet)
 	r.GET("/announcements", requireWebAuth, permission("announcements.view"), announcementHandler.Page)
 	r.GET("/admin/outlets", requireWebAuth, permission("outlets.manage"), announcementHandler.OutletsPage)
 	r.GET("/admin/outlets/:id/members", requireWebAuth, permission("outlets.manage"), announcementHandler.OutletMembersPage)
@@ -168,6 +174,7 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 		manageGroup(c)
 	}, chatHandler.ChangeGroup)
 	chatAPI.GET("/conversations/:id/messages", chatHandler.History)
+	chatAPI.POST("/conversations/:id/messages", csrfGuard, chatHandler.SendHTTP)
 	chatAPI.GET("/conversations/:id/shared", chatHandler.GroupShared)
 	chatAPI.POST("/attachments", csrfGuard, chatHandler.UploadAttachment)
 	chatAPI.GET("/attachments/:id", chatHandler.DownloadAttachment)

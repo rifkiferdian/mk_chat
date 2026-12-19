@@ -13,6 +13,7 @@ import (
 )
 
 type Config struct {
+	CORSOrigins       string
 	App               App
 	Database          Database
 	Session           Session
@@ -48,7 +49,8 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("load .env: %w", err)
 	}
 	c := Config{
-		App: App{get("APP_NAME", "Company Chat"), get("APP_ENV", "development"), get("APP_ADDR", ":8080"), get("APP_BASE_URL", "http://localhost:8080")},
+		CORSOrigins: get("CORS_ALLOWED_ORIGINS", "http://localhost:5173"),
+		App:         App{get("APP_NAME", "Company Chat"), get("APP_ENV", "development"), get("APP_ADDR", ":8080"), get("APP_BASE_URL", "http://localhost:8080")},
 		Database: Database{
 			Host: get("DB_HOST", "127.0.0.1"), Port: get("DB_PORT", "3306"), Name: get("DB_NAME", "company_chat"), User: get("DB_USER", "root"), Password: os.Getenv("DB_PASSWORD"),
 			MaxOpenConns: getInt("DB_MAX_OPEN_CONNS", 25), MaxIdleConns: getInt("DB_MAX_IDLE_CONNS", 10),

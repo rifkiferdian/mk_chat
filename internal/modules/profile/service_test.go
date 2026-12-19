@@ -44,6 +44,27 @@ func TestChangePassword(t *testing.T) {
 		t.Fatal("new password not hashed")
 	}
 }
+
+func TestProfileAvatarURL(t *testing.T) {
+	path := "avatars/example.jpg"
+	for _, avatar := range []*string{nil, &path} {
+		s := NewService(&fakeStore{profile: Profile{Name: "Staff", AvatarPath: avatar}})
+		p, err := s.Get(context.Background(), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if avatar == nil && p.AvatarURL != nil {
+			t.Fatal("unexpected avatar URL")
+		}
+		if avatar != nil && (p.AvatarURL == nil || *p.AvatarURL != "/api/v1/profile/avatar") {
+			t.Fatal("missing authenticated avatar URL")
+		}
+		p, err = s.Update(context.Background(), 1, UpdateRequest{Name: "Staff Baru"})
+		if err != nil || (avatar != nil && p.AvatarURL == nil) {
+			t.Fatal("update must retain avatar URL")
+		}
+	}
+}
 func TestChangePasswordRejectsWrongCurrent(t *testing.T) {
 	hash, _ := security.HashPassword("Current-Password-42")
 	err := NewService(&fakeStore{hash: hash}).ChangePassword(context.Background(), 1, 2, "wrong-password", "Abc123")

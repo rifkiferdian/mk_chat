@@ -11,6 +11,7 @@ type Profile struct {
 	JobTitle     *string  `json:"job_title,omitempty"`
 	Bio          *string  `json:"bio,omitempty"`
 	AvatarPath   *string  `json:"-"`
+	AvatarURL    *string  `json:"avatar_url"`
 	Department   *string  `json:"department,omitempty"`
 	Roles        []string `json:"roles"`
 	Permissions  []string `json:"permissions"`

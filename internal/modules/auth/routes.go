@@ -32,6 +32,16 @@ func TokenFromRequest(c *gin.Context) (string, string) {
 			return token, "bearer"
 		}
 	}
+	// Browsers cannot set Authorization on WebSocket handshakes.
+	if c.Request.URL.Path == "/api/v1/chat/ws" && strings.EqualFold(c.GetHeader("Upgrade"), "websocket") {
+		protocols := strings.Split(c.GetHeader("Sec-WebSocket-Protocol"), ",")
+		for _, protocol := range protocols {
+			protocol = strings.TrimSpace(protocol)
+			if strings.HasPrefix(protocol, "bearer.") && len(protocol) > 7 {
+				return strings.TrimPrefix(protocol, "bearer."), "bearer"
+			}
+		}
+	}
 	if token, err := c.Cookie(SessionCookieName); err == nil && token != "" {
 		return token, "cookie"
 	}
