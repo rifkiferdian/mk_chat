@@ -88,9 +88,19 @@ func (r *SQLRepository) RotateSession(ctx context.Context, oldHash, newHash stri
 	if rows != 1 {
 		return ErrNotFound
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO user_sessions(user_id,token_hash,device_name,ip_address,user_agent,expires_at) VALUES(?,?,?,?,?,?)`, userID, newHash, meta.DeviceName, meta.IPAddress, meta.UserAgent, expires)
+	newSession, err := tx.ExecContext(ctx, `INSERT INTO user_sessions(user_id,token_hash,device_name,ip_address,user_agent,expires_at) VALUES(?,?,?,?,?,?)`, userID, newHash, meta.DeviceName, meta.IPAddress, meta.UserAgent, expires)
 	if err != nil {
 		return fmt.Errorf("create rotated session: %w", err)
+	}
+	newID, err := newSession.LastInsertId()
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE push_deliveries SET session_id=? WHERE session_id=? AND user_id=? AND completed_at IS NULL`, newID, sessionID, userID); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE push_devices SET session_id=? WHERE session_id=? AND user_id=?`, newID, sessionID, userID); err != nil {
+		return err
 	}
 	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("commit rotate session: %w", err)

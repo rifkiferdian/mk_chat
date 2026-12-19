@@ -17,4 +17,7 @@ company-chat.exe
 /server.exe
 /tmp/
 coverage.out
+*-firebase-adminsdk-*.json
+serviceAccountKey.json
+secrets/
 

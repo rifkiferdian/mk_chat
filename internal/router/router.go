@@ -18,6 +18,7 @@ import (
 	"company-chat/internal/modules/departments"
 	"company-chat/internal/modules/invitations"
 	"company-chat/internal/modules/profile"
+	"company-chat/internal/modules/push"
 	"company-chat/internal/modules/rbac"
 	"company-chat/internal/modules/settings"
 	"company-chat/internal/modules/users"
@@ -138,12 +139,22 @@ func NewWithContext(ctx context.Context, cfg config.Config, db *sql.DB) (*gin.En
 	outletAPI.PUT("/:id/members", csrfGuard, announcementHandler.Assign)
 	outletAPI.DELETE("/:id/members/:userID", csrfGuard, announcementHandler.Remove)
 	chatHub := chat.NewHub()
-	if ctx.Done() != nil {
-		go func() { <-ctx.Done(); chatHub.Close() }()
-	}
 	chatCipher, cipherErr := chat.NewMessageCipher(cfg.ChatEncryptionKey)
 	if cipherErr != nil {
 		return nil, cipherErr
+	}
+	if cfg.Push.Enabled {
+		sender, err := push.NewFirebase(ctx, cfg.Push)
+		if err != nil {
+			return nil, err
+		}
+		notifications := push.New(db, sender)
+		r.PUT("/api/v1/push/devices", requireAuth, csrfGuard, notifications.Register)
+		chatHub.SetMessageHook(notifications.Enqueue)
+		go notifications.Run(ctx)
+	}
+	if ctx.Done() != nil {
+		go func() { <-ctx.Done(); chatHub.Close() }()
 	}
 	chatHandler := chat.NewHandler(chat.NewEncryptedRepository(db, chatCipher), chatHub, authService, cfg)
 	chatHandler.SetAttachmentStorage(privateStorage)

@@ -24,9 +24,10 @@ type client struct {
 	queue chan []byte
 }
 type Hub struct {
-	mu      sync.Mutex
-	clients map[uint64]map[*client]bool
-	closed  bool
+	mu        sync.Mutex
+	clients   map[uint64]map[*client]bool
+	closed    bool
+	onMessage func(Message)
 }
 
 func NewHub() *Hub { return &Hub{clients: make(map[uint64]map[*client]bool)} }
@@ -51,7 +52,15 @@ func (h *Hub) remove(uid uint64, c *client) {
 	h.mu.Unlock()
 	c.conn.Close()
 }
-func (h *Hub) publish(ids []uint64, m Message) { h.publishEvent(ids, m, "message.created") }
+
+// Configure before accepting connections. The hook only receives committed messages.
+func (h *Hub) SetMessageHook(hook func(Message)) { h.onMessage = hook }
+func (h *Hub) publish(ids []uint64, m Message) {
+	h.publishEvent(ids, m, "message.created")
+	if h.onMessage != nil {
+		h.onMessage(m)
+	}
+}
 func (h *Hub) publishEvent(ids []uint64, m Message, event string) {
 	data, _ := json.Marshal(gin.H{"type": event, "message": m})
 	h.mu.Lock()

@@ -19,12 +19,17 @@ type Config struct {
 	Session           Session
 	Auth              Auth
 	Storage           Storage
+	Push              Push
 	Bootstrap         Bootstrap
 	ChatEncryptionKey string
 	LogLevel          slog.Level
 }
 
 type App struct{ Name, Environment, Address, BaseURL string }
+type Push struct {
+	Enabled                    bool
+	CredentialsFile, ProjectID string
+}
 type Database struct {
 	Host, Port, Name, User, Password string
 	MaxOpenConns, MaxIdleConns       int
@@ -50,6 +55,7 @@ func Load() (Config, error) {
 	}
 	c := Config{
 		CORSOrigins: get("CORS_ALLOWED_ORIGINS", "http://localhost:5173"),
+		Push:        Push{Enabled: strings.EqualFold(get("PUSH_ENABLED", "false"), "true"), CredentialsFile: get("FIREBASE_CREDENTIALS_FILE", ""), ProjectID: get("FIREBASE_PROJECT_ID", "")},
 		App:         App{get("APP_NAME", "Company Chat"), get("APP_ENV", "development"), get("APP_ADDR", ":8080"), get("APP_BASE_URL", "http://localhost:8080")},
 		Database: Database{
 			Host: get("DB_HOST", "127.0.0.1"), Port: get("DB_PORT", "3306"), Name: get("DB_NAME", "company_chat"), User: get("DB_USER", "root"), Password: os.Getenv("DB_PASSWORD"),
@@ -71,6 +77,9 @@ func Load() (Config, error) {
 }
 
 func (c Config) Validate() error {
+	if c.Push.Enabled && (c.Push.CredentialsFile == "" || c.Push.ProjectID == "") {
+		return errors.New("FIREBASE_CREDENTIALS_FILE and FIREBASE_PROJECT_ID are required when PUSH_ENABLED=true")
+	}
 	if c.App.Name == "" || c.App.Address == "" {
 		return errors.New("APP_NAME and APP_ADDR are required")
 	}
