@@ -6,6 +6,7 @@ Semua request memakai `Authorization: Bearer TOKEN`. Base URL Postman: `http://l
 
 - `GET /api/v1/mobile/announcements`: daftar terbit, 20 item per halaman, ID terbaru dahulu.
 - `GET /api/v1/mobile/announcements?q=jadwal&outlet=global`: pencarian dan filter semua outlet. Gunakan ID outlet sebagai nilai `outlet` untuk outlet tertentu.
+- `GET /api/v1/mobile/announcements?outlet=mine`: hanya pengumuman outlet aktif tempat pengguna menjadi anggota, tanpa pengumuman umum. Filter diterapkan sebelum pagination.
 - `GET /api/v1/mobile/announcements?before_id=123`: halaman selanjutnya; ambil nilainya dari `data.next_cursor` bila `data.has_more=true`.
 - `GET /api/v1/mobile/announcements/meta`: pilihan outlet aktif milik pengguna.
 - `GET /api/v1/mobile/announcements/123`: detail dengan isi lengkap. Daftar hanya menyertakan 240 karakter awal isi.

@@ -44,6 +44,9 @@ func (r *Repository) List(ctx context.Context, p Policy, q, status, outlet strin
 	}
 	if outlet == "global" {
 		query += " AND a.outlet_id IS NULL"
+	} else if outlet == "mine" {
+		query += " AND a.outlet_id IS NOT NULL AND o.is_active=1 AND EXISTS(SELECT 1 FROM outlet_members own_outlet WHERE own_outlet.outlet_id=a.outlet_id AND own_outlet.user_id=?)"
+		args = append(args, p.UserID)
 	} else if outlet != "" {
 		id, err := strconv.ParseUint(outlet, 10, 64)
 		if err != nil || id == 0 {
